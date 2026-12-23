@@ -69,7 +69,7 @@ test("a lineage talent granting emberGlyphspeak is an inflection, not a rune", (
   assert.deepEqual(character.inflections, ["emberGlyphspeak"]);
   const known = knownComponents(character);
   assert.deepEqual(known.runes.map((entry) => entry.id), ["flame"]);
-  assert.deepEqual(known.gestures.map((entry) => entry.id), ["arrow"]);
+  assert.deepEqual(known.gestures.map((entry) => entry.id).sort(), ["arrow", "touch"]);
   assert.deepEqual(known.inflections.map((entry) => entry.id), ["emberGlyphspeak"]);
   assert.equal(known.inflections[0].name, "Glyphspeak");
 });

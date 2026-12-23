@@ -1,3 +1,5 @@
+import { checkSpellsForActor } from "./validate.mjs";
+
 export const SPELLBOOK_FORMAT = "emberwright";
 export const SPELLBOOK_VERSION = 1;
 export const MODULE_ID = "emberwright";
@@ -115,7 +117,11 @@ export function canManageSpellbook(actor, user) {
 export function planSpellbookImport(file, actors) {
   const parsed = parseSpellbookFile(file);
   const match = matchActor(parsed, actors);
+  const checks = match.actor ? checkSpellsForActor(match.actor, parsed.spellbook.spells) : [];
+  const warnings = checks.filter((entry) => entry.problem)
+    .map((entry) => ({ id: entry.spell.id, name: entry.spell.name, problem: entry.problem }));
   return {
+    warnings,
     file: parsed,
     match,
     requiresConfirm: true,
@@ -132,6 +138,11 @@ export async function applySpellbookImport(actor, file, { confirmed = false, use
   }
   const parsed = parseSpellbookFile(file);
   const spellbook = normalizeSpellbook(parsed.spellbook);
+  // Keep uncastable spells, but record which ones this actor can't cast so the
+  // spellbook can warn about them instead of saving them silently.
+  spellbook.warnings = checkSpellsForActor(actor, spellbook.spells)
+    .filter((entry) => entry.problem)
+    .map((entry) => ({ id: entry.spell.id, name: entry.spell.name, problem: entry.problem }));
   if (typeof actor.setFlag === "function") {
     await actor.setFlag(MODULE_ID, "spellbook", spellbook);
   } else {

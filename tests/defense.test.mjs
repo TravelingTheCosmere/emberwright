@@ -16,16 +16,18 @@ const caster = parseCharacter(readFileSync(new URL("./fixtures/foundry-hero.json
 const label = (selection) => targetedDefense(previewSpell(caster, selection), selection);
 
 test("Low / Moderate / High presets scale with the character's level", () => {
-  assert.deepEqual(defensePresets(1).map((p) => p.dc), [12, 14, 17]);
-  assert.deepEqual(defensePresets(2).map((p) => p.dc), [13, 15, 18]);
-  assert.deepEqual(defensePresets(5).map((p) => p.dc), [14, 16, 19]);
-  assert.deepEqual(defensePresets(10).map((p) => p.dc), [17, 19, 22]);
-  assert.deepEqual(defensePresets(18).map((p) => p.dc), [21, 23, 26]);
+  assert.deepEqual(defensePresets(1).map((p) => p.dc), [13, 14, 16]);
+  assert.deepEqual(defensePresets(2).map((p) => p.dc), [13, 14, 16]);
+  assert.deepEqual(defensePresets(5).map((p) => p.dc), [14, 15, 17]);
+  assert.deepEqual(defensePresets(10).map((p) => p.dc), [15, 16, 18]);
+  assert.deepEqual(defensePresets(18).map((p) => p.dc), [17, 18, 20]);
   for (const level of [1, 3, 7, 12]) {
-    assert.equal(defensePresetDc("low", level), 12 + Math.floor(level / 2));
-    assert.equal(defensePresetDc("moderate", level), 14 + Math.floor(level / 2));
-    assert.equal(defensePresetDc("high", level), 17 + Math.floor(level / 2));
+    assert.equal(defensePresetDc("low", level), 13 + Math.floor((level - 1) / 4));
+    assert.equal(defensePresetDc("moderate", level), 14 + Math.floor((level - 1) / 4));
+    assert.equal(defensePresetDc("high", level), 16 + Math.floor((level - 1) / 4));
   }
+  // Low never sits below the lowest typical level 1 hero save (13).
+  assert.ok(defensePresetDc("low", 1) >= 13);
   assert.equal(defensePresetDc("custom", 3), null);
 });
 
@@ -62,19 +64,22 @@ test("restorative Life and Soul spells read as Ally, and offensive when Negated"
   assert.equal(soulPreview.defense, "madness");
   assert.equal(targetedDefense(soulPreview, soulSel).detail, "Rallying Threshold");
   const negated = { rune: "life", gesture: "touch", inflection: "negate" };
-  assert.equal(targetedDefense(previewSpell(healer, negated), negated).label, "vs. Fortitude");
+  // Negate on a damaging gesture is a harmless cleanse against the lowest removal DC.
+  assert.equal(targetedDefense(previewSpell(healer, negated), negated).label, "vs. Removal DC");
   const ward = { rune: "life", gesture: "ward" };
   assert.equal(targetedDefense(previewSpell(healer, ward), ward).label, "Self");
 });
 
 test("self, summon, and movement gestures make no defense test", () => {
-  for (const gesture of ["aspect", "ward", "step"]) {
+  // Step rolls and deals damage along its line in Crucible, so only Aspect and Ward make no roll.
+  for (const gesture of ["aspect", "ward"]) {
     const result = label({ rune: "flame", gesture });
     assert.equal(result.kind, "none", gesture);
     assert.equal(result.label, "Self", gesture);
     assert.equal(result.usesDefense, false, gesture);
   }
   assert.equal(label({ rune: "flame", gesture: "conjure" }).label, "Summon");
+  assert.equal(label({ rune: "flame", gesture: "step" }).kind, "defense");
   assert.equal(targetedDefense({ ready: false }, {}).label, "—");
 });
 
@@ -139,7 +144,7 @@ test("web presets show level-scaled DCs and update the Spell Entry defense and o
   await tick();
 
   const presets = doc.querySelectorAll(".preset");
-  assert.deepEqual(presets.map((b) => b.textContent), ["Low14", "Moderate16", "High19", "Custom", "None"]);
+  assert.deepEqual(presets.map((b) => b.textContent), ["Low14", "Moderate15", "High17", "Custom", "None"]);
 
   doc.querySelector('.choice[data-kind="rune"][data-id="flame"]').click();
   doc.querySelector('.choice[data-kind="gesture"][data-id="arrow"]').click();
@@ -148,9 +153,9 @@ test("web presets show level-scaled DCs and update the Spell Entry defense and o
   assert.equal($("odds-panel").hidden, true);
 
   doc.querySelector('.preset[data-preset="moderate"]').click();
-  assert.equal($("preview-dc").textContent, "16");
+  assert.equal($("preview-dc").textContent, "15");
   assert.equal($("odds-panel").hidden, false);
-  assert.match($("odds-heading").textContent, /Moderate defense 16 vs\. Reflex/);
+  assert.match($("odds-heading").textContent, /Moderate defense 15 vs\. Reflex/);
   assert.equal($("odds-list").children.length, 4);
   assert.equal(doc.querySelector('.preset[data-preset="moderate"]').getAttribute("aria-checked"), "true");
 

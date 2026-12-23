@@ -4,6 +4,7 @@
       "Title": "Spellbook",
       "Cast": "Cast",
       "Empty": "This actor has no saved Emberwright spells yet. Import an .emberwright.json file to fill the book.",
+      "Uncastable": "Can't cast",
       "DragHint": "Drag a saved spell onto the macro bar to cast it later."
     },
     "Import": {
@@ -16,6 +17,8 @@
       "Count": "Spells",
       "Unmatched": "No actor matched this spellbook by id or name.",
       "Done": "Spellbook imported.",
+      "WarningIntro": "This character can't cast some of these spells. They will be saved and marked in the spellbook:",
+      "Uncastable": "{count} imported spell(s) can't be cast by this character: {spells}",
       "NoDirectory": "The Actors directory header was not found, so Import Spellbook could not be added."
     },
     "Export": {

@@ -1,4 +1,4 @@
-import { castComposedSpell, costSummary, damageLabel, describeSpell, iconSvgMarkup, previewSpell, readActorSpellbook, targetedDefense } from "../packages/engine/index.mjs";
+import { castComposedSpell, costSummary, damageLabel, effectLabel, describeSpell, iconSvgMarkup, checkSpellsForActor, previewSpell, readActorSpellbook, targetedDefense } from "../packages/engine/index.mjs";
 import { MODULE_ID, TEMPLATE_ROOT } from "./const.mjs";
 import { exportActorSpellbook, pickAndImportSpellbook } from "./io.mjs";
 import { userCanManage } from "./permissions.mjs";
@@ -54,6 +54,7 @@ function createSpellbookAppClass() {
 
     async _prepareContext() {
       const spellbook = readActorSpellbook(this.actor);
+      const problems = new Map(checkSpellsForActor(this.actor, spellbook.spells).map((entry) => [entry.spell.id, entry.problem]));
       const canManage = userCanManage(this.actor);
       return {
         actorName: this.actor?.name ?? "",
@@ -65,11 +66,12 @@ function createSpellbookAppClass() {
           const rangeText = preview.ready ? (preview.range ? `${preview.range} ft` : "Self") : (preview.range ?? "");
           return {
             ...spell,
+            problem: problems.get(spell.id) || "",
             runeId: spell.rune || "",
             runeIcon: iconSvgMarkup("rune", spell.rune, { className: "ew-icon", size: 18 }),
             cost: preview.ready ? costSummary(preview.cost) : `${preview.cost?.action ?? ""} action · ${preview.cost?.focus ?? ""} focus`,
             range: rangeText,
-            damage: preview.damage ? damageLabel(preview.damage) : "",
+            damage: preview.ready ? effectLabel(preview) : "",
             defense: preview.ready ? defenseText(preview, spell) : "",
             summary: preview.ready ? describeSpell(preview, spell) : ""
           };

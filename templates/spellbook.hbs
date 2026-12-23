@@ -19,6 +19,7 @@
         <div class="emberwright-spell-copy">
           <strong>{{this.name}}</strong>
           <span class="emberwright-spell-stats">{{this.cost}} · {{this.range}} · {{this.damage}}{{#if this.defense}} · {{this.defense}}{{/if}}</span>
+          {{#if this.problem}}<p class="emberwright-spell-warning">{{localize "EMBERWRIGHT.Spellbook.Uncastable"}}: {{this.problem}}</p>{{/if}}
           {{#if this.summary}}<p class="emberwright-spell-summary">{{this.summary}}</p>{{/if}}
         </div>
       </div>

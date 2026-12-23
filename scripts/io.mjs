@@ -33,7 +33,9 @@ async function confirmImport(plan) {
       reason: plan.match.reason,
       spellCount: plan.spellCount,
       bookName: plan.file.spellbook.name,
-      unmatched: plan.match.status !== "matched"
+      unmatched: plan.match.status !== "matched",
+      warnings: plan.warnings ?? [],
+      hasWarnings: Boolean(plan.warnings?.length)
     }
   );
   if (plan.match.status !== "matched") {
@@ -56,7 +58,12 @@ export async function importSpellbookFile(raw, { confirm = confirmImport } = {})
   if (!confirmed) return null;
   const actor = plan.match.actor;
   assertCanManage(actor);
-  return applySpellbookImport(actor, parsed, { confirmed: true, user: currentUser() });
+  const written = await applySpellbookImport(actor, parsed, { confirmed: true, user: currentUser() });
+  if (written?.warnings?.length) {
+    const count = written.warnings.length;
+    ui.notifications.warn(game.i18n.format("EMBERWRIGHT.Import.Uncastable", { count, spells: written.warnings.map((w) => w.name).join(", ") }));
+  }
+  return written;
 }
 
 export async function pickAndImportSpellbook() {
@@ -69,7 +76,7 @@ export async function pickAndImportSpellbook() {
     try {
       const text = await file.text();
       const written = await importSpellbookFile(text);
-      if (written) ui.notifications.info(game.i18n.localize("EMBERWRIGHT.Import.Done"));
+      if (written && !written.warnings?.length) ui.notifications.info(game.i18n.localize("EMBERWRIGHT.Import.Done"));
     } catch (error) {
       ui.notifications.error(error?.message ?? String(error));
     }
