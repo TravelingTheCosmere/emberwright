@@ -47,8 +47,10 @@ To install by hand, download `emberwright.zip` from the [latest release](https:/
 ### Use
 
 - **Import Spellbook** in the Actors sidebar header reads an `.emberwright.json` file. It matches the actor by id first, then by name, and asks before writing anything.
-- The actor's Spellbook opens from the Spellbook button on the actor sheet header. **Cast** uses Crucible's composed spell action, so the chat card is the same as a normal cast.
-- Drag a saved spell to the macro bar to make a macro for it.
+- **Hero Sheet Spellbook:** saved spells appear in a native **Spellbook** section on the Hero sheet's **Spells** tab (between Metamagic Inflections and Iconic Spells) with runtime rune icons, compact cost/range/effect/defense tags, a **Cast** button, and a drag handle. The standalone Spellbook window also remains available from the actor sheet header.
+- **Cast Window strip and live readout:** Crucible's Cast Spell dialog shows a **Saved Spells** strip above the component dropdowns (click a spell to populate Rune, Gesture, and Inflection) and a compact **Live Readout** below them showing Cost, Range, Effect, Target/Defense, and 3d8 odds against a Moderate defense for the character's level. Crucible's own Cast Spell button and roll flow stay untouched.
+- **Drag to macro bar or Command Dock:** drag any saved spell from the Hero sheet Spellbook (or standalone Spellbook) onto Foundry's hotbar or Command Dock's shortcut slots and macro bar.
+- **Client settings:** both native integrations can be toggled independently in **Configure Settings** (`castWindowIntegration` and `sheetSpellbookIntegration`, both enabled by default).
 - **Export Spellbook** writes the actor's spells back to an `.emberwright.json` file.
 - If ember-crucible-toolkit 0.2.0 saved spell favorites on an actor, Emberwright copies them into the spellbook once.
 

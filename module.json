@@ -2,7 +2,7 @@
   "id": "emberwright",
   "title": "Emberwright",
   "description": "Plan Crucible and Ember spells in the Emberwright web planner, import the saved spellbook onto an actor, and cast saved spells from the actor sheet.",
-  "version": "0.3.4",
+  "version": "0.4.0",
   "compatibility": {
     "minimum": "14.371",
     "verified": "14"
