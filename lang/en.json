@@ -4,8 +4,26 @@
       "Title": "Spellbook",
       "Cast": "Cast",
       "Empty": "This actor has no saved Emberwright spells yet. Import an .emberwright.json file to fill the book.",
+      "SheetEmpty": "No saved Emberwright spells yet.",
       "Uncastable": "Can't cast",
       "DragHint": "Drag a saved spell onto the macro bar to cast it later."
+    },
+    "CastDialog": {
+      "SavedSpells": "Saved Spells",
+      "Cost": "Cost",
+      "Range": "Range",
+      "Effect": "Effect",
+      "Target": "Target"
+    },
+    "Settings": {
+      "CastWindow": {
+        "Name": "Cast window saved spells and readout",
+        "Hint": "Show Emberwright saved-spell shortcuts and a live spell readout inside Crucible's Cast Spell dialog."
+      },
+      "SheetSpellbook": {
+        "Name": "Hero sheet Spellbook section",
+        "Hint": "Show an Emberwright Spellbook section on the Hero sheet's Spells tab between Metamagic Inflections and Iconic Spells."
+      }
     },
     "Import": {
       "Title": "Import Emberwright Spellbook",
