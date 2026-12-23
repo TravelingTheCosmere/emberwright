@@ -44,6 +44,7 @@ test("module scripts use Foundry v14 APIs", () => {
   const source = files.map((file) => readFileSync(new URL(file, import.meta.url), "utf8")).join("\n");
   assert.match(source, /foundry\.applications\.api/);
   assert.match(source, /DialogV2\.confirm/);
+  assert.match(source, /getHeaderControlsHeroSheet/);
   assert.match(source, /getHeaderControlsActorSheetV2/);
   assert.equal(/bringToTop|getHeaderControlsActorSheet[^V]|compatibility\.minimum.: .13/.test(source), false);
   assert.equal(/v13/.test(readme), false);

@@ -75,6 +75,7 @@ export async function pickAndImportSpellbook() {
     }
   });
   input.click();
+  return input;
 }
 
 export function exportActorSpellbook(actor) {
