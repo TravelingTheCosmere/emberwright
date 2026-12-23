@@ -5,7 +5,7 @@ Spell and rune planner for the **Crucible** game system and the **Ember** settin
 Emberwright has two parts:
 
 1. A static web planner for [emberwright.greywolfgames.net](https://emberwright.greywolfgames.net)
-2. A Foundry VTT v13 module (`emberwright`) that imports those spellbooks and casts saved spells
+2. A Foundry VTT v14 module (`emberwright`) that imports those spellbooks and casts saved spells
 
 Published by [Greywolf Games](https://greywolfgames.net). MIT licensed.
 
@@ -39,7 +39,7 @@ Cloudflare Pages output is `web/dist`. Build command: `npm run build:web`. This 
 
 ## Foundry VTT module
 
-Requires Foundry VTT v13 and the Crucible system.
+Requires Foundry VTT 14.371 or later and Crucible 0.12.0.
 
 ### Install
 

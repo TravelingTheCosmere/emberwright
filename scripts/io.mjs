@@ -40,12 +40,13 @@ async function confirmImport(plan) {
     ui.notifications.warn(game.i18n.localize("EMBERWRIGHT.Import.Unmatched"));
     return false;
   }
-  return foundry.applications.api.DialogV2.confirm({
+  const confirmed = await foundry.applications.api.DialogV2.confirm({
     window: { title: game.i18n.localize("EMBERWRIGHT.Import.Title") },
     content,
     rejectClose: false,
     modal: true
   });
+  return confirmed === true;
 }
 
 export async function importSpellbookFile(raw, { confirm = confirmImport } = {}) {

@@ -127,15 +127,28 @@ function actorFromSheet(app) {
   return app?.actor ?? app?.document ?? null;
 }
 
+function canOpenSpellbook(actor) {
+  return Boolean(actor && actor.type === "hero" && (userCanManage(actor) || game.user.isGM));
+}
+
 function addSheetButton(app, buttons) {
   const actor = actorFromSheet(app);
-  if (!actor || actor.type !== "hero") return;
-  if (!userCanManage(actor) && !game.user.isGM) return;
+  if (!canOpenSpellbook(actor)) return;
   buttons.unshift({
     label: game.i18n.localize("EMBERWRIGHT.Spellbook.Title"),
     class: "emberwright-spellbook",
     icon: "fa-solid fa-book",
     onclick: () => openSpellbook(actor)
+  });
+}
+
+function addHeaderControl(app, controls) {
+  const actor = actorFromSheet(app);
+  if (!canOpenSpellbook(actor)) return;
+  controls.unshift({
+    icon: "fa-solid fa-book",
+    label: game.i18n.localize("EMBERWRIGHT.Spellbook.Title"),
+    onClick: () => openSpellbook(actor)
   });
 }
 
@@ -154,8 +167,8 @@ function addDirectoryButton(_app, element) {
 }
 
 export function registerSpellbookUi() {
+  Hooks.on("getHeaderControlsActorSheetV2", addHeaderControl);
   Hooks.on("getActorSheetHeaderButtons", addSheetButton);
-  Hooks.on("getHeaderControlsActorSheet", addSheetButton);
   Hooks.on("renderActorDirectory", addDirectoryButton);
 }
 
