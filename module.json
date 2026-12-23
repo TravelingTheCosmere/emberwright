@@ -1,8 +1,8 @@
 {
   "id": "emberwright",
   "title": "Emberwright",
-  "description": "Import Emberwright spellbooks, cast saved composed spells, and export actor spellbooks for Crucible and Ember.",
-  "version": "0.3.2",
+  "description": "Plan Crucible and Ember spells in the Emberwright web planner, import the saved spellbook onto an actor, and cast saved spells from the actor sheet.",
+  "version": "0.3.3",
   "compatibility": {
     "minimum": "14.371",
     "verified": "14"
@@ -42,6 +42,7 @@
   "download": "https://github.com/TravelingTheCosmere/emberwright/releases/latest/download/emberwright.zip",
   "readme": "https://github.com/TravelingTheCosmere/emberwright/blob/main/README.md",
   "bugs": "https://github.com/TravelingTheCosmere/emberwright/issues",
+  "changelog": "https://github.com/TravelingTheCosmere/emberwright/blob/main/CHANGELOG.md",
   "license": "LICENSE",
   "socket": false
 }
