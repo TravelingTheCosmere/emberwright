@@ -50,8 +50,70 @@ export const MECHANICS_INFLECTIONS = {
   quicken: { id: "quicken", cost: { action: -1, focus: 1, heroism: 0 } },
   reach: { id: "reach", cost: { action: 1, focus: 1, heroism: 0 } },
   react: { id: "react", cost: { action: 0, focus: 2, heroism: 0 } },
-  reshape: { id: "reshape", cost: { action: 0, focus: 1, heroism: 0 } }
+  reshape: { id: "reshape", cost: { action: 0, focus: 1, heroism: 0 } },
+
+  // Ember-specific inflections registered by the Ember module (ember 0.6.5).
+  // emberGlyphspeak and emberDrakonfire come from lineage talents; the attunement
+  // inflections are granted to the grimoire at attunement rank 4 or higher.
+  emberGlyphspeak: { id: "emberGlyphspeak", label: "Glyphspeak", cost: { action: -2, focus: 0, heroism: 1 } },
+  emberDrakonfire: { id: "emberDrakonfire", label: "Drakonfire", cost: { action: 0, focus: 0, heroism: 1 }, requiresRune: "flame" },
+  emberAbyss: { id: "emberAbyss", label: "Abyss", cost: { action: 0, focus: 0, heroism: 0 }, requiresRune: "oblivion" },
+  emberSignara: { id: "emberSignara", label: "Signara", cost: { action: 0, focus: 1, heroism: 0 }, requiresRune: "control" },
+  emberAura: { id: "emberAura", label: "Aura", cost: { action: 0, focus: 1, heroism: 0 }, requiresRune: "storm" },
+  emberAkon: { id: "emberAkon", label: "Akon", cost: { action: 0, focus: 1, heroism: 0 }, requiresRune: "kinesis" },
+  emberLuxarum: { id: "emberLuxarum", label: "Luxarum", cost: { action: 0, focus: 1, heroism: 0 }, requiresRune: "illumination" },
+  emberCora: { id: "emberCora", label: "Cora", cost: { action: 0, focus: 1, heroism: 0 }, requiresRune: "earth" },
+  emberPrimordis: { id: "emberPrimordis", label: "Primordis", cost: { action: 0, focus: 1, heroism: 0 }, requiresRune: "illusion" },
+  emberRagen: { id: "emberRagen", label: "Ragen", cost: { action: 0, focus: 1, heroism: 0 }, requiresRune: "flame" },
+  emberHeart: { id: "emberHeart", label: "Heart", cost: { action: 0, focus: 1, heroism: 0 }, requiresRune: "life" },
+  emberMayis: { id: "emberMayis", label: "Mayis", cost: { action: 0, focus: 1, heroism: 0 }, requiresRune: "frost" },
+  emberOrbis: { id: "emberOrbis", label: "Orbis", cost: { action: 0, focus: 1, heroism: 0 }, requiresRune: "soul" }
 };
+
+/**
+ * Authoritative spellcraft ID registry: every rune, gesture, and inflection ID
+ * (Crucible core plus Ember additions) mapped to its component kind.
+ * IDs are unique across the three kinds, so an ID names its kind unambiguously.
+ */
+export const SPELLCRAFT_KINDS = Object.freeze(Object.fromEntries([
+  ...Object.keys(MECHANICS_RUNES).map((id) => [id, "rune"]),
+  ...Object.keys(MECHANICS_GESTURES).map((id) => [id, "gesture"]),
+  ...Object.keys(MECHANICS_INFLECTIONS).map((id) => [id, "inflection"])
+]));
+
+function kindOf(id) {
+  if (Object.hasOwn(MECHANICS_RUNES, id)) return "rune";
+  if (Object.hasOwn(MECHANICS_GESTURES, id)) return "gesture";
+  if (Object.hasOwn(MECHANICS_INFLECTIONS, id)) return "inflection";
+  return null;
+}
+
+function inLive(id, group) {
+  const live = liveRecords(group);
+  return Boolean(live && typeof live === "object" && Object.hasOwn(live, id));
+}
+
+/**
+ * Resolve which kind of spellcraft component an ID names.
+ * Uses the authoritative registry first (Crucible core plus Ember additions),
+ * then live Foundry records for anything registered at runtime, and only falls
+ * back to the item's name or keywords for IDs nobody recognizes.
+ * Returns null when the ID is empty.
+ */
+export function spellcraftKind(id, hintText = undefined) {
+  const mark = String(id || "").trim();
+  if (!mark) return null;
+  const known = kindOf(mark);
+  if (known) return known;
+  if (inLive(mark, "gestures")) return "gesture";
+  if (inLive(mark, "inflections")) return "inflection";
+  if (inLive(mark, "runes")) return "rune";
+  if (hintText === undefined) return null;
+  const text = String(hintText || "");
+  if (/gesture/i.test(text)) return "gesture";
+  if (/inflection/i.test(text)) return "inflection";
+  return "rune";
+}
 
 function liveRecords(kind) {
   return globalThis.CONFIG?.CRUCIBLE?.SPELL?.[kind.toUpperCase()]
@@ -76,10 +138,13 @@ function fallbackFor(kind) {
 export function spellRecords(kind) {
   const live = liveRecords(kind);
   const fallback = fallbackFor(kind);
-  const source = live && typeof live === "object" ? live : fallback;
+  const source = live && typeof live === "object" ? { ...fallback, ...live } : fallback;
   const out = {};
   for (const [id, entry] of Object.entries(source)) {
     if (!entry || typeof entry !== "object") continue;
+    // Keep each kind's table to its own components, even if a live record is misfiled.
+    const registered = spellcraftKind(id);
+    if (registered && registered !== kind.slice(0, -1)) continue;
     out[id] = {
       ...fallback[id],
       ...entry,

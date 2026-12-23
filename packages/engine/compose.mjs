@@ -1,5 +1,5 @@
 import { abilityBonus } from "./abilities.mjs";
-import { lookupRecord, spellRecords } from "./catalog.mjs";
+import { lookupRecord, spellRecords, spellcraftKind } from "./catalog.mjs";
 
 function asArray(items) {
   if (!items) return [];
@@ -18,18 +18,12 @@ function mapKeys(collection) {
   return [];
 }
 
-function componentKind(item, records) {
+function componentKind(item) {
   const mark = String(item?.system?.spellcraft || item?.system?.rune || "").trim();
-  if (mark && records.runes[mark]) return { kind: "rune", id: mark };
-  if (mark && records.gestures[mark]) return { kind: "gesture", id: mark };
-  if (mark && records.inflections[mark]) return { kind: "inflection", id: mark };
-  const name = String(item?.name || "");
+  if (!mark) return null;
   const keywords = item?.system?.keywords;
-  const text = `${name} ${Array.isArray(keywords) ? keywords.join(" ") : keywords ?? ""}`;
-  if (/gesture/i.test(text) && mark) return { kind: "gesture", id: mark };
-  if (/inflection/i.test(text) && mark) return { kind: "inflection", id: mark };
-  if (mark) return { kind: "rune", id: mark };
-  return null;
+  const text = `${item?.name || ""} ${Array.isArray(keywords) ? keywords.join(" ") : keywords ?? ""}`;
+  return { kind: spellcraftKind(mark, text), id: mark };
 }
 
 export function isRunesmithItem(item) {
@@ -52,6 +46,25 @@ function remember(known, kind, id, item) {
   }
 }
 
+/**
+ * Move any known ID that a source list filed under the wrong kind (for example
+ * an Ember inflection saved in a rune list) into the kind the registry assigns.
+ */
+function rebucket(known, names) {
+  const groups = { rune: "runes", gesture: "gestures", inflection: "inflections" };
+  for (const [kind, group] of Object.entries(groups)) {
+    for (const id of [...known[group]]) {
+      const actual = spellcraftKind(id);
+      if (!actual || actual === kind) continue;
+      known[group].delete(id);
+      known[groups[actual]].add(id);
+      const label = names[group].get(id);
+      names[group].delete(id);
+      if (label && !names[groups[actual]].has(id)) names[groups[actual]].set(id, label);
+    }
+  }
+}
+
 function titleCaseId(id) {
   return String(id || "")
     .replace(/[-_]+/g, " ")
@@ -62,6 +75,8 @@ function displayName(kind, id, itemName) {
   const raw = String(itemName || "").trim();
   const label = String(kind || "").replace(/s$/, "");
   const stripped = raw.replace(new RegExp(`^${label}\\s*:\\s*`, "i"), "").trim();
+  const record = lookupRecord(kind, id);
+  if (record?.label && (!stripped || !stripped.toLowerCase().includes(record.label.toLowerCase()))) return record.label;
   if (stripped && !/^runesmith\b/i.test(stripped)) return stripped;
   return titleCaseId(id);
 }
@@ -93,11 +108,6 @@ function explicitDc(target) {
  * Sources: grimoire, owned spellcraft items, builder id lists, runesmith items.
  */
 export function knownComponents(actor) {
-  const records = {
-    runes: spellRecords("runes"),
-    gestures: spellRecords("gestures"),
-    inflections: spellRecords("inflections")
-  };
   const known = { runes: new Set(), gestures: new Set(), inflections: new Set(), runesmith: [] };
   const names = { runes: new Map(), gestures: new Map(), inflections: new Map() };
   const grimoire = actor?.grimoire ?? actor?.system?.grimoire ?? {};
@@ -110,12 +120,14 @@ export function knownComponents(actor) {
   for (const id of actor?.inflections ?? []) known.inflections.add(id);
 
   for (const item of asArray(actor?.items)) {
-    const found = componentKind(item, records);
+    const found = componentKind(item);
     if (!found) continue;
     remember(known, found.kind, found.id, item);
     if (item?.name && !isRunesmithItem(item)) names[`${found.kind}s`]?.set(found.id, item.name);
     else if (item?.name && !names[`${found.kind}s`]?.has(found.id)) names[`${found.kind}s`]?.set(found.id, item.name);
   }
+
+  rebucket(known, names);
 
   return {
     runes: decorate("runes", known.runes, names.runes),
@@ -164,7 +176,10 @@ export function previewSpell(actor, selection = {}, { target = null } = {}) {
   return {
     ready: true,
     id: spellId(selection),
-    name: [records.inflection?.id, records.rune.id, records.gesture.id].filter(Boolean).map(titleCaseId).join(" "),
+    name: [records.inflection, records.rune, records.gesture]
+      .filter(Boolean)
+      .map((record) => record.label || titleCaseId(record.id))
+      .join(" "),
     cost,
     range,
     damage: { base: damageBase, bonus: damageBonus, total: damageBase + damageBonus, type: records.rune.damageType || "" },
