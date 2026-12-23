@@ -14,6 +14,7 @@ const include = [
   "module.json",
   "LICENSE",
   "README.md",
+  "CHANGELOG.md",
   "styles",
   "templates",
   "lang",

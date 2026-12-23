@@ -69,6 +69,9 @@ const els = {
   file: document.getElementById("character-file"),
   loadSample: document.getElementById("load-sample"),
   status: document.getElementById("load-status"),
+  saveHint: document.getElementById("save-hint"),
+  bookStatus: document.getElementById("book-status"),
+  exportBook: document.getElementById("export-book"),
   empty: document.getElementById("empty-state"),
   planner: document.getElementById("planner"),
   characterBar: document.getElementById("character-bar"),
@@ -139,8 +142,34 @@ function hydrateStaticStatIcons() {
 }
 
 function setStatus(message, isError = false) {
-  els.status.textContent = message;
-  els.status.className = isError ? "status is-error" : message ? "status is-success" : "status";
+  // Any new status replaces a pending delete, except the delete message itself.
+  if (!message.startsWith("Deleted ")) lastDeleted = null;
+  const messageText = document.createElement("span");
+  messageText.className = "status-text";
+  messageText.textContent = message;
+  els.status.replaceChildren(messageText);
+  const quiet = els.status.className.split(/\s+/).includes("status-quiet") ? " status-quiet" : "";
+  els.status.className = (isError ? "status is-error" : message ? "status is-success" : "status") + quiet;
+  renderStatusAction();
+  mirrorBookStatus();
+}
+
+/** Shows spellbook messages (saved, deleted, compare limit) next to the spell list. */
+function mirrorBookStatus() {
+  if (!els.bookStatus) return;
+  const tone = els.status.className.split(/\s+/).filter((name) => name === "is-error" || name === "is-success");
+  els.bookStatus.className = ["status", "book-status", ...tone].join(" ");
+  const undo = els.status.querySelector(".status-undo");
+  els.bookStatus.textContent = els.status.querySelector(".status-text")?.textContent ?? "";
+  if (undo) {
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = undo.className;
+    copy.textContent = undo.textContent;
+    copy.addEventListener("click", undoDelete);
+    els.bookStatus.append(copy);
+  }
+  els.bookStatus.hidden = !els.status.textContent.trim();
 }
 
 function readIndex() {
@@ -211,8 +240,16 @@ async function loadFile(file) {
     applyCharacter(character);
     setStatus(`Loaded ${character.name}`);
   } catch (error) {
-    setStatus(error?.message ?? String(error), true);
+    setStatus(loadErrorMessage(error), true);
   }
+}
+
+/** Turn parser errors into a plain message; JSON syntax errors read like developer output. */
+function loadErrorMessage(error) {
+  if (error instanceof SyntaxError) {
+    return "That file isn't valid JSON. Choose a Foundry actor export or an Ember Character Builder file.";
+  }
+  return error?.message ?? String(error);
 }
 
 function activeLevel() {
@@ -287,6 +324,7 @@ function renderDefensePresets() {
         state.targetDc = "";
       }
       els.targetDc.value = state.targetDc;
+      els.targetDc.setAttribute("aria-invalid", "false");
       persist();
       render();
     });
@@ -464,6 +502,7 @@ function renderPartLine(host, selection, known) {
 }
 
 function renderPreview() {
+  updateSaveHint(currentPreview().ready);
   const preview = currentPreview();
   const activeRune = state.selection.rune || "";
   if (els.spellCard) {
@@ -651,6 +690,42 @@ function renderSpellMeta(metaEl, preview, fallback, spell = {}) {
   });
 }
 
+/** The most recently deleted spell, kept so it can be restored. */
+let lastDeleted = null;
+
+function undoDelete() {
+  if (!lastDeleted || !state.character || lastDeleted.key !== characterKey(state.character)) return;
+  const { spell, index } = lastDeleted;
+  lastDeleted = null;
+  if (!state.spellbook.spells.some((entry) => entry.id === spell.id)) {
+    state.spellbook.spells.splice(Math.min(Math.max(index, 0), state.spellbook.spells.length), 0, spell);
+  }
+  persist();
+  render();
+  setStatus("Restored " + spell.name);
+  const at = Math.min(Math.max(index, 0), els.spellList.children.length - 1);
+  els.spellList.children[at]?.querySelector(".tool-danger")?.focus();
+}
+
+function focusSpellbookAfterDelete(index) {
+  const rows = [...els.spellList.children];
+  const next = rows[Math.min(index, rows.length - 1)];
+  // Keep focus in the list so the page does not jump to the status line at the top.
+  (next?.querySelector(".tool-danger") ?? els.bookStatus?.querySelector(".status-undo") ?? els.exportBook)?.focus();
+}
+
+/** Adds an Undo button to the status line while a delete can be restored. */
+function renderStatusAction() {
+  if (!lastDeleted) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "text-link status-undo";
+  button.id = "undo-delete";
+  button.textContent = "Undo";
+  button.addEventListener("click", undoDelete);
+  els.status.append(button);
+}
+
 function renderSpellbook() {
   els.bookName.value = state.spellbook.name;
   els.spellList.replaceChildren();
@@ -680,18 +755,22 @@ function renderSpellbook() {
       input.value = spell.name;
       input.maxLength = 80;
       input.setAttribute("aria-label", "Rename spell");
+      const commitRename = () => {
+        if (state.renamingId !== spell.id) return;
+        spell.name = input.value.trim() || spell.name;
+        state.renamingId = "";
+        persist();
+        render();
+      };
       input.addEventListener("keydown", (event) => {
-        if (event.key === "Enter") {
-          spell.name = input.value.trim() || spell.name;
-          state.renamingId = "";
-          persist();
-          render();
-        }
+        if (event.key === "Enter") commitRename();
         if (event.key === "Escape") {
           state.renamingId = "";
           render();
         }
       });
+      // Clicking or tabbing away keeps the typed name instead of leaving the field open.
+      input.addEventListener("blur", commitRename);
       body.append(input);
       queueMicrotask(() => input.focus());
     } else {
@@ -732,10 +811,14 @@ function renderSpellbook() {
     removeLabel.textContent = "Delete";
     remove.append(removeLabel);
     remove.addEventListener("click", () => {
+      const index = state.spellbook.spells.findIndex((entry) => entry.id === spell.id);
       state.spellbook.spells = state.spellbook.spells.filter((entry) => entry.id !== spell.id);
       state.compareIds = state.compareIds.filter((id) => id !== spell.id);
+      lastDeleted = { key: characterKey(state.character), spell, index };
       persist();
       render();
+      setStatus("Deleted " + spell.name);
+      focusSpellbookAfterDelete(index);
     });
     tools.append(rename, remove);
     item.append(pick, badge, body, tools);
@@ -788,6 +871,11 @@ function render() {
   els.empty.hidden = loaded && !state.changing;
   els.characterBar.hidden = !loaded || state.changing;
   els.planner.hidden = !loaded || state.changing;
+  // While the planner is open, spellbook messages show next to the spell list instead.
+  const quiet = Boolean(loaded && !state.changing);
+  const classes = els.status.className.split(/\s+/).filter((name) => name && name !== "status-quiet");
+  if (quiet) classes.push("status-quiet");
+  els.status.className = classes.join(" ");
   renderSaved();
   if (!loaded) return;
 
@@ -827,12 +915,6 @@ els.dropzone.addEventListener("click", (event) => {
   if (event.target.closest("label, input, button, select")) return;
   els.file.click();
 });
-els.dropzone.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" || event.key === " ") {
-    event.preventDefault();
-    els.file.click();
-  }
-});
 for (const type of ["dragenter", "dragover"]) {
   els.dropzone.addEventListener(type, (event) => {
     event.preventDefault();
@@ -845,7 +927,17 @@ els.dropzone.addEventListener("drop", (event) => {
   els.dropzone.classList.remove("is-over");
   loadFile(event.dataTransfer?.files?.[0]);
 });
+/** A Custom DC is a whole number of 0 or more; anything else is ignored. */
+function validCustomDc(value) {
+  if (value === "") return true;
+  const number = Number(value);
+  return Number.isInteger(number) && number >= 0;
+}
+
 els.targetDc.addEventListener("input", () => {
+  const invalid = !validCustomDc(els.targetDc.value);
+  els.targetDc.setAttribute("aria-invalid", invalid ? "true" : "false");
+  if (invalid) return;
   state.targetDc = els.targetDc.value;
   state.targetPreset = els.targetDc.value === "" ? "" : "custom";
   persist();
@@ -860,13 +952,33 @@ els.spellName.addEventListener("input", () => {
   const preview = currentPreview();
   if (preview.ready) els.previewName.textContent = state.spellName || preview.name;
 });
+/** Once a save is blocked, keep the hint in sync until a rune and gesture are chosen. */
+let saveBlocked = false;
+
+/** Confirmation right under the Save button, where the click happened. */
+function showSaveNote(text) {
+  if (!els.saveHint) return;
+  els.saveHint.hidden = false;
+  els.saveHint.textContent = text;
+}
+
+function updateSaveHint(ready) {
+  if (!els.saveHint) return;
+  const show = saveBlocked && !ready;
+  els.saveHint.hidden = !show;
+  els.saveHint.textContent = show ? "Choose a rune and a gesture before saving" : "";
+  if (ready) saveBlocked = false;
+}
+
 document.getElementById("save-spell").addEventListener("click", () => {
   const preview = currentPreview();
   if (!preview.ready) {
-    setStatus("Choose a rune and a gesture before saving", true);
+    saveBlocked = true;
+    updateSaveHint(false);
     return;
   }
   const name = (state.spellName || els.spellName.value || preview.name).trim() || preview.name;
+  const replaced = state.spellbook.spells.some((spell) => spell.id === preview.id);
   state.spellbook.spells = state.spellbook.spells.filter((spell) => spell.id !== preview.id);
   state.spellbook.spells.push({
     id: preview.id,
@@ -880,7 +992,9 @@ document.getElementById("save-spell").addEventListener("click", () => {
   state.nameEdited = false;
   persist();
   render();
-  setStatus(`Saved ${name}`);
+  const savedText = (replaced ? "Updated " : "Saved ") + name;
+  setStatus(savedText);
+  showSaveNote(savedText + " in the spellbook");
 });
 els.bookName.addEventListener("change", () => {
   state.spellbook.name = els.bookName.value.trim() || "Spellbook";
@@ -904,7 +1018,7 @@ document.getElementById("export-book").addEventListener("click", () => {
 document.getElementById("change-character").addEventListener("click", () => {
   state.changing = true;
   render();
-  els.dropzone.focus();
+  els.file.focus();
 });
 els.savedSelect.addEventListener("change", () => restore(els.savedSelect.value));
 
