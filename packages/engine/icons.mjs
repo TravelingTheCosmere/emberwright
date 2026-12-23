@@ -31,7 +31,7 @@ export function runeTheme(id) {
 }
 
 // Each icon is a list of SVG primitive descriptors: [tag, attrs]
-// Rendered on a 24x24 viewBox with crisp 1.75px strokes and round caps/joins.
+// Rendered on a 24x24 viewBox with a consistent 1.5px stroke (set in CSS) and round caps/joins.
 
 export const RUNE_ICONS = {
   control: [
