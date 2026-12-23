@@ -173,7 +173,9 @@ export function previewSpell(actor, selection = {}, { target = null } = {}) {
   // Crucible: a composed spell on a restorative rune (Life, Soul) restores by default.
   // The Negate inflection turns restoration off (Life hook), leaving the rune's damage type.
   const restoration = Boolean(records.rune.restoration) && records.inflection?.id !== "negate";
-  const defense = restoration ? "wounds" : records.rune.defense;
+  const defense = restoration
+    ? (records.rune.resource === "morale" ? "madness" : "wounds")
+    : records.rune.defense;
   const attackBonus = abilityBonus(actor, records.rune.scaling) + abilityBonus(actor, records.gesture.scaling);
   const chosenDc = explicitDc(target);
   return {

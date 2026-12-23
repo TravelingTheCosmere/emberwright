@@ -1,17 +1,26 @@
 <div class="emberwright-body">
   <header class="emberwright-head">
-    <h2>{{bookName}}</h2>
-    <p class="emberwright-actor">{{actorName}}</p>
+    <div class="emberwright-head-row">
+      {{#if brandIcon}}<span class="emberwright-seal" aria-hidden="true">{{{brandIcon}}}</span>{{/if}}
+      <div>
+        <h2>{{bookName}}</h2>
+        <p class="emberwright-actor">{{actorName}}</p>
+      </div>
+    </div>
   </header>
   {{#if empty}}
   <p class="emberwright-empty">{{localize "EMBERWRIGHT.Spellbook.Empty"}}</p>
   {{else}}
   <ul class="emberwright-spells">
     {{#each spells}}
-    <li data-spell-drag="{{this.id}}" data-spell-name="{{this.name}}">
-      <div>
-        <strong>{{this.name}}</strong>
-        <span>{{this.cost}} · {{this.range}} · {{this.damage}}</span>
+    <li data-spell-drag="{{this.id}}" data-spell-name="{{this.name}}"{{#if this.runeId}} data-rune="{{this.runeId}}"{{/if}}>
+      <div class="emberwright-spell-main">
+        {{#if this.runeIcon}}<span class="emberwright-rune-seal" aria-hidden="true">{{{this.runeIcon}}}</span>{{/if}}
+        <div class="emberwright-spell-copy">
+          <strong>{{this.name}}</strong>
+          <span class="emberwright-spell-stats">{{this.cost}} · {{this.range}} · {{this.damage}}{{#if this.defense}} · {{this.defense}}{{/if}}</span>
+          {{#if this.summary}}<p class="emberwright-spell-summary">{{this.summary}}</p>{{/if}}
+        </div>
       </div>
       <button type="button" data-action="cast" data-id="{{this.id}}" {{#unless ../canManage}}disabled{{/unless}}>{{localize "EMBERWRIGHT.Spellbook.Cast"}}</button>
     </li>

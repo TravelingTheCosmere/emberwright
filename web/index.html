@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#171411">
+  <meta name="theme-color" content="#15120f">
   <meta name="description" content="Plan and save Crucible and Ember spells from the runes, gestures, and inflections your character knows.">
   <title>Emberwright — Greywolf Games</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23171411'/><circle cx='8' cy='9' r='3.5' fill='%23d06a32'/></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='3' fill='%2315120f'/><polygon points='12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5' fill='none' stroke='%23b89258' stroke-width='1.5'/><path d='M12 6.5c1.6 2.1 4 4 4 7a4 4 0 1 1-8 0c0-1.6.9-3.1 2-4.2.1 1.1.7 1.8 1.3 2-.3-1.7.2-3.4.7-4.8z' fill='%23d46d34'/></svg>">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -14,35 +14,107 @@
 
   <header class="site-header">
     <div class="brand">
-      <p class="brand-kicker"><a href="https://greywolfgames.net">Greywolf Games</a></p>
-      <h1>Emberwright</h1>
-      <p class="lede">Plan and save spells from the runes, gestures, and inflections your character knows</p>
+      <div class="brand-lockup">
+        <div class="brand-sigil" aria-hidden="true">
+          <svg class="ew-icon" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+            <polygon points="12,2 21,7 21,17 12,22 3,17 3,7"/>
+            <path d="M12 6c1.6 2.1 4.2 4.1 4.2 7.2a4.2 4.2 0 1 1-8.4 0c0-1.6.9-3.2 2-4.4.1 1.2.8 1.9 1.4 2.1-.3-1.8.2-3.5.8-4.9z"/>
+            <path d="M12 17.5V19.5M7.5 18.5h9"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <p class="brand-kicker"><a href="https://greywolfgames.net">Greywolf Games</a></p>
+          <h1>Emberwright</h1>
+        </div>
+      </div>
+      <p class="lede">Spellcraft ledger for Crucible &amp; Ember — compose, compare, and carry saved spellbooks from your character’s known runes, gestures, and inflections.</p>
     </div>
+    <div class="brass-rule" aria-hidden="true"><span class="brass-diamond"></span></div>
   </header>
 
   <main id="main">
     <section id="load-panel" class="load-panel" aria-labelledby="load-heading">
-      <h2 id="load-heading">Load a character</h2>
-      <p class="help">Drop a Foundry actor export or an Ember Character Builder file. The file stays in this browser</p>
+      <div class="load-intro">
+        <p class="section-kicker">Spellcraft Ledger</p>
+        <h2 id="load-heading">Load a character</h2>
+        <p class="help">Drop a Foundry actor export or an Ember Character Builder JSON file. Character data never leaves this browser.</p>
+      </div>
+
       <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-controls="character-file" aria-describedby="drop-help">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-        <p id="drop-help">Drop a character file here</p>
-        <label class="btn" for="character-file">Choose character file</label>
+        <span class="tick tl" aria-hidden="true"></span>
+        <span class="tick tr" aria-hidden="true"></span>
+        <span class="tick bl" aria-hidden="true"></span>
+        <span class="tick br" aria-hidden="true"></span>
+        <div class="drop-seal" aria-hidden="true">
+          <svg class="ew-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+            <polygon points="12,2 21,7 21,17 12,22 3,17 3,7"/>
+            <path d="M12 15V7M8.5 10.5L12 7l3.5 3.5"/>
+            <path d="M7.5 16.5h9"/>
+          </svg>
+        </div>
+        <p id="drop-help" class="drop-title">Drop a character export here</p>
+        <p class="drop-sub">Foundry VTT actor JSON or Ember Character Builder file</p>
+        <div class="drop-actions">
+          <label class="btn btn-primary" for="character-file">
+            <svg class="ew-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            Choose character file
+          </label>
+          <button type="button" class="btn btn-quiet" id="load-sample">
+            <svg class="ew-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h12.5v16H7a2.5 2.5 0 0 0-2.5 2.5z"/><path d="M4.5 19.5A2.5 2.5 0 0 1 7 17h12.5"/></svg>
+            Try sample caster
+          </button>
+        </div>
         <input id="character-file" type="file" accept=".json,application/json">
       </div>
+
       <p id="load-status" class="status" role="status" aria-live="polite"></p>
+
       <div id="saved-characters" class="saved-row" hidden>
         <label for="character-select">Saved in this browser</label>
         <select id="character-select"></select>
       </div>
+
+      <ol class="landing-steps" aria-label="How Emberwright works">
+        <li class="landing-step">
+          <span class="landing-step-num" aria-hidden="true">I.</span>
+          <div>
+            <strong>Import your hero</strong>
+            <p>Reads only the runes, gestures, and inflections your character knows.</p>
+          </div>
+        </li>
+        <li class="landing-step">
+          <span class="landing-step-num" aria-hidden="true">II.</span>
+          <div>
+            <strong>Weigh combinations</strong>
+            <p>Check Action, Focus, Heroism, range, and elemental output side by side.</p>
+          </div>
+        </li>
+        <li class="landing-step">
+          <span class="landing-step-num" aria-hidden="true">III.</span>
+          <div>
+            <strong>Carry to the table</strong>
+            <p>Export a portable <code>.emberwright.json</code> spellbook for Foundry VTT.</p>
+          </div>
+        </li>
+      </ol>
+
       <p id="empty-state" class="empty-copy">Load a character file to see the runes, gestures, and inflections that hero knows</p>
     </section>
 
     <section id="character-bar" class="character-bar" hidden aria-labelledby="character-name">
-      <div>
-        <h2 id="character-name"></h2>
-        <p id="character-stats" class="help"></p>
-        <p id="runesmith-note" class="help" hidden></p>
+      <div class="character-identity">
+        <div class="caster-seal" aria-hidden="true">
+          <svg class="ew-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h12.5v16H7a2.5 2.5 0 0 0-2.5 2.5z"/>
+            <path d="M4.5 19.5A2.5 2.5 0 0 1 7 17h12.5"/>
+            <path d="M12 7l1.2 2.8L16 11l-2.8 1.2L12 15l-1.2-2.8L8 11l2.8-1.2z"/>
+          </svg>
+        </div>
+        <div class="character-details">
+          <h2 id="character-name"></h2>
+          <p id="character-stats" class="character-ledger"></p>
+          <p id="runesmith-note" class="runesmith-note" hidden></p>
+        </div>
       </div>
       <button type="button" class="text-link" id="change-character">Change character</button>
     </section>
@@ -50,55 +122,110 @@
     <div id="planner" hidden>
       <div class="workspace">
         <section class="compose" aria-labelledby="compose-heading">
-          <h2 id="compose-heading">Compose</h2>
+          <div class="section-head">
+            <h2 id="compose-heading">Compose</h2>
+            <p class="section-sub">Choose a rune, a gesture, and an optional inflection</p>
+          </div>
 
           <fieldset class="step">
-            <legend><span class="step-index">1</span> Rune</legend>
+            <legend><span class="step-index">I</span> Rune</legend>
             <div id="rune-list" class="choice-list" role="radiogroup" aria-label="Known runes"></div>
+            <p id="rune-desc" class="step-desc" hidden></p>
             <p id="rune-empty" class="empty-copy" hidden>This character knows no runes. Load a hero who has learned one</p>
           </fieldset>
 
           <fieldset class="step">
-            <legend><span class="step-index">2</span> Gesture</legend>
+            <legend><span class="step-index">II</span> Gesture</legend>
             <div id="gesture-list" class="choice-list" role="radiogroup" aria-label="Known gestures"></div>
+            <p id="gesture-desc" class="step-desc" hidden></p>
             <p id="gesture-empty" class="empty-copy" hidden>This character knows no gestures. Load a hero who has learned one</p>
           </fieldset>
 
           <fieldset class="step">
-            <legend><span class="step-index">3</span> Inflection <span class="optional">optional</span></legend>
+            <legend><span class="step-index">III</span> Inflection <span class="optional">optional</span></legend>
             <div id="inflection-list" class="choice-list" role="radiogroup" aria-label="Known inflections"></div>
+            <p id="inflection-desc" class="step-desc" hidden></p>
             <p id="inflection-empty" class="empty-copy" hidden>This character knows no inflections. You can still compose without one</p>
           </fieldset>
 
-          <div class="field">
-            <label for="target-dc">Target DC, optional</label>
-            <input id="target-dc" type="number" inputmode="numeric" min="0" step="1" placeholder="From the target">
-          </div>
+          <fieldset class="step defense-step" id="defense-step">
+            <legend><span class="step-index">IV</span> Target defense <span class="optional">optional</span></legend>
+            <p id="defense-target-note" class="defense-note">Generic foe defenses scaled to this character's level</p>
+            <div id="defense-presets" class="preset-list" role="radiogroup" aria-label="Target defense presets"></div>
+            <div class="field custom-dc" id="custom-dc-wrap">
+              <label for="target-dc">Custom DC</label>
+              <input id="target-dc" type="number" inputmode="numeric" min="0" step="1" placeholder="Any number">
+            </div>
+          </fieldset>
         </section>
 
-        <aside class="spell-card" aria-labelledby="spell-card-heading">
-          <p class="card-kicker">Spell card</p>
-          <h2 id="spell-card-heading">Choose a rune and a gesture</h2>
+        <aside id="spell-card" class="spell-card" aria-labelledby="spell-card-heading">
+          <div class="card-header">
+            <div id="preview-emblem" class="rune-seal" aria-hidden="true"></div>
+            <div class="card-title-wrap">
+              <p class="card-kicker">Spell Entry</p>
+              <h2 id="spell-card-heading">Choose a rune and a gesture</h2>
+            </div>
+          </div>
+
           <p id="preview-parts" class="card-parts"></p>
+
+          <div class="card-rule" aria-hidden="true"></div>
+
           <dl id="preview" class="figures" aria-live="polite">
-            <div><dt>Action</dt><dd id="preview-action">—</dd></div>
-            <div><dt>Focus</dt><dd id="preview-focus">—</dd></div>
-            <div id="preview-heroism-cell" hidden><dt>Heroism</dt><dd id="preview-heroism">—</dd></div>
-            <div><dt>Range</dt><dd id="preview-range">—</dd></div>
-            <div><dt id="preview-damage-label">Damage</dt><dd id="preview-damage">—</dd></div>
-            <div><dt>Target DC</dt><dd id="preview-dc">—</dd></div>
+            <div class="ledger-cell">
+              <dt><span class="stat-icon" data-stat-icon="action" aria-hidden="true"></span>Action</dt>
+              <dd id="preview-action">—</dd>
+            </div>
+            <div class="ledger-cell">
+              <dt><span class="stat-icon" data-stat-icon="focus" aria-hidden="true"></span>Focus</dt>
+              <dd id="preview-focus">—</dd>
+            </div>
+            <div class="ledger-cell is-heroism" id="preview-heroism-cell" hidden><dt>Heroism</dt><dd id="preview-heroism">—</dd></div>
+            <div class="ledger-cell">
+              <dt><span class="stat-icon" data-stat-icon="range" aria-hidden="true"></span>Range</dt>
+              <dd id="preview-range">—</dd>
+            </div>
+            <div class="ledger-cell is-output">
+              <dt><span id="preview-damage-icon" class="stat-icon" data-stat-icon="damage" aria-hidden="true"></span><span id="preview-damage-label">Damage</span></dt>
+              <dd id="preview-damage">—</dd>
+            </div>
+            <div class="ledger-cell">
+              <dt><span class="stat-icon" data-stat-icon="dc" aria-hidden="true"></span>Defense</dt>
+              <dd id="preview-defense">—</dd>
+            </div>
+            <div class="ledger-cell" id="preview-dc-cell">
+              <dt><span class="stat-icon" data-stat-icon="dc" aria-hidden="true"></span><span id="preview-dc-label">Target DC</span></dt>
+              <dd id="preview-dc">—</dd>
+            </div>
           </dl>
+
+          <div id="odds-panel" class="odds-panel" hidden>
+            <p id="odds-heading" class="odds-heading"></p>
+            <dl id="odds-list" class="odds-list"></dl>
+          </div>
+
+          <p id="preview-summary" class="card-summary" hidden></p>
+
+          <div class="card-rule" aria-hidden="true"></div>
+
           <div class="field">
             <label for="spell-name">Spell name</label>
             <input id="spell-name" type="text" maxlength="80" placeholder="Name this spell">
           </div>
-          <button type="button" class="btn btn-primary" id="save-spell">Save to spellbook</button>
+          <button type="button" class="btn btn-primary btn-save" id="save-spell">
+            <svg class="ew-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/><path d="M12 7v5M9.5 9.5h5"/></svg>
+            Save to spellbook
+          </button>
         </aside>
       </div>
 
       <section class="spellbook" aria-labelledby="book-heading">
         <div class="book-head">
-          <h2 id="book-heading">Spellbook</h2>
+          <div class="book-title-group">
+            <h2 id="book-heading">Spellbook</h2>
+            <p class="section-sub">Saved spells ready to compare or export to Foundry VTT</p>
+          </div>
           <div class="field field-inline">
             <label for="book-name">Spellbook name</label>
             <input id="book-name" type="text" maxlength="80" value="Spellbook">
@@ -106,11 +233,11 @@
         </div>
         <p id="spell-empty" class="empty-copy">Save a composed spell to start this book</p>
         <ul id="spell-list" class="spell-list"></ul>
-        <p id="compare-help" class="help">Select two or three saved spells to compare them side by side</p>
+        <p id="compare-help" class="help compare-help">Select two or three saved spells to compare them side by side</p>
         <div id="compare-board" class="compare-board" hidden></div>
         <div class="book-actions">
           <button type="button" class="btn btn-quiet" id="export-book">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+            <svg class="ew-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
             Export .emberwright.json
           </button>
         </div>
@@ -119,8 +246,8 @@
   </main>
 
   <footer class="site-footer">
-    <p>Emberwright is published by <a href="https://greywolfgames.net">Greywolf Games</a>. Character data stays in this browser</p>
-    <p id="app-version" class="version">Beta 0.2.3</p>
+    <p>Emberwright is published by <a href="https://greywolfgames.net">Greywolf Games</a>. Character data stays in this browser.</p>
+    <p id="app-version" class="version">Beta 0.3.0</p>
   </footer>
   <script type="module" src="./app.mjs"></script>
 </body>

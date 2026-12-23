@@ -1,7 +1,13 @@
-import { castComposedSpell, costSummary, damageLabel, previewSpell, readActorSpellbook } from "../packages/engine/index.mjs";
+import { castComposedSpell, costSummary, damageLabel, describeSpell, iconSvgMarkup, previewSpell, readActorSpellbook, targetedDefense } from "../packages/engine/index.mjs";
 import { MODULE_ID, TEMPLATE_ROOT } from "./const.mjs";
 import { exportActorSpellbook, pickAndImportSpellbook } from "./io.mjs";
 import { userCanManage } from "./permissions.mjs";
+
+function defenseText(preview, spell) {
+  const defense = targetedDefense(preview, spell);
+  if (defense.kind === "restoration") return `${defense.label} · ${defense.detail}`;
+  return defense.label;
+}
 
 export async function castSavedSpell({ actorId, spellId } = {}) {
   const actor = game.actors.get(actorId) ?? canvas.tokens?.controlled?.[0]?.actor ?? game.user?.character;
@@ -52,14 +58,20 @@ function createSpellbookAppClass() {
       return {
         actorName: this.actor?.name ?? "",
         bookName: spellbook.name,
+        brandIcon: iconSvgMarkup("ui", "brand", { className: "ew-icon", size: 20 }),
         canManage,
         spells: spellbook.spells.map((spell) => {
           const preview = previewSpell(this.actor, spell);
+          const rangeText = preview.ready ? (preview.range ? `${preview.range} ft` : "Self") : (preview.range ?? "");
           return {
             ...spell,
+            runeId: spell.rune || "",
+            runeIcon: iconSvgMarkup("rune", spell.rune, { className: "ew-icon", size: 18 }),
             cost: preview.ready ? costSummary(preview.cost) : `${preview.cost?.action ?? ""} action · ${preview.cost?.focus ?? ""} focus`,
-            range: preview.range ?? "",
-            damage: preview.damage ? damageLabel(preview.damage) : ""
+            range: rangeText,
+            damage: preview.damage ? damageLabel(preview.damage) : "",
+            defense: preview.ready ? defenseText(preview, spell) : "",
+            summary: preview.ready ? describeSpell(preview, spell) : ""
           };
         }),
         empty: spellbook.spells.length === 0
