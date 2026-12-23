@@ -33,4 +33,5 @@ test("web build writes a Cloudflare Pages folder", () => {
   assert.equal(existsSync(new URL("../web/dist/engine/index.mjs", import.meta.url)), true);
   const app = readFileSync(new URL("../web/dist/app.mjs", import.meta.url), "utf8");
   assert.match(app, /\.\/engine\/index\.mjs/);
+  assert.equal(existsSync(new URL("../web/dist/fonts/ibm-plex-sans-400.ttf", import.meta.url)), true);
 });

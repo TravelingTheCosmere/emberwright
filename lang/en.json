@@ -15,7 +15,8 @@
       "Book": "Spellbook",
       "Count": "Spells",
       "Unmatched": "No actor matched this spellbook by id or name.",
-      "Done": "Spellbook imported."
+      "Done": "Spellbook imported.",
+      "NoDirectory": "The Actors directory header was not found, so Import Spellbook could not be added."
     },
     "Export": {
       "Button": "Export Spellbook"

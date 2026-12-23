@@ -104,23 +104,34 @@ function createSpellbookAppClass() {
 const openBooks = new Map();
 let SpellbookApp = null;
 
+export function notifyError(error) {
+  const message = error?.message ?? String(error);
+  globalThis.ui?.notifications?.error?.(message);
+  return message;
+}
+
 export async function openSpellbook(actor) {
-  if (!actor) {
-    ui.notifications.warn(game.i18n.localize("EMBERWRIGHT.NoActor"));
+  try {
+    if (!actor) {
+      ui.notifications.warn(game.i18n.localize("EMBERWRIGHT.NoActor"));
+      return null;
+    }
+    if (!userCanManage(actor) && !game.user.isGM) {
+      ui.notifications.warn(game.i18n.localize("EMBERWRIGHT.NoPermission"));
+      return null;
+    }
+    if (!SpellbookApp) SpellbookApp = createSpellbookAppClass();
+    let app = openBooks.get(actor.id);
+    if (!app) {
+      app = new SpellbookApp(actor);
+      openBooks.set(actor.id, app);
+    }
+    await app.render({ force: true });
+    return app;
+  } catch (error) {
+    notifyError(error);
     return null;
   }
-  if (!userCanManage(actor) && !game.user.isGM) {
-    ui.notifications.warn(game.i18n.localize("EMBERWRIGHT.NoPermission"));
-    return null;
-  }
-  if (!SpellbookApp) SpellbookApp = createSpellbookAppClass();
-  let app = openBooks.get(actor.id);
-  if (!app) {
-    app = new SpellbookApp(actor);
-    openBooks.set(actor.id, app);
-  }
-  await app.render({ force: true });
-  return app;
 }
 
 function actorFromSheet(app) {
@@ -142,34 +153,103 @@ function addSheetButton(app, buttons) {
   });
 }
 
+export function spellbookHeaderControl(actor, open = openSpellbook) {
+  return {
+    action: "emberwrightSpellbook",
+    icon: "fa-solid fa-book",
+    label: game.i18n.localize("EMBERWRIGHT.Spellbook.Title"),
+    classes: "emberwright-spellbook",
+    onClick: (event) => {
+      event?.preventDefault?.();
+      event?.stopPropagation?.();
+      return open(actor);
+    }
+  };
+}
+
+let menuActor = null;
+let menuBound = false;
+
 function addHeaderControl(app, controls) {
   const actor = actorFromSheet(app);
   if (!canOpenSpellbook(actor)) return;
-  controls.unshift({
-    icon: "fa-solid fa-book",
-    label: game.i18n.localize("EMBERWRIGHT.Spellbook.Title"),
-    onClick: () => openSpellbook(actor)
-  });
+  menuActor = actor;
+  if (controls.some((entry) => entry?.action === "emberwrightSpellbook")) return;
+  controls.unshift(spellbookHeaderControl(actor));
 }
 
-function addDirectoryButton(_app, element) {
-  const root = element instanceof HTMLElement ? element : element?.[0];
-  if (!root || root.querySelector(".emberwright-import-btn")) return;
-  if (!game.user.isGM && ![...(game.actors ?? [])].some((actor) => userCanManage(actor))) return;
-  const header = root.querySelector(".directory-header .action-buttons, .header-actions, .directory-header");
-  if (!header) return;
+function bindSpellbookMenuFallback() {
+  if (menuBound || typeof document === "undefined") return;
+  menuBound = true;
+  document.addEventListener("click", (event) => {
+    const item = event.target?.closest?.(".context-item");
+    if (!item || !menuActor) return;
+    const label = game.i18n.localize("EMBERWRIGHT.Spellbook.Title");
+    if (item.textContent.trim() !== label) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openSpellbook(menuActor);
+  }, true);
+}
+
+export function dispatchHeaderControl(control, sheet, event, target) {
+  if (typeof control?.onClick === "function") return control.onClick(event, target);
+  const handler = sheet?.options?.actions?.[control?.action];
+  if (typeof handler === "function") return handler.call(sheet, event, target);
+  return sheet?._onClickAction?.(event, target);
+}
+
+export function mountDirectoryImportButton(root, {
+  canImport = true,
+  label = "Import Spellbook",
+  onImport = () => {}
+} = {}) {
+  if (!root || root.querySelector?.(".emberwright-import-btn")) return null;
+  if (!canImport) return null;
+  const header = root.querySelector?.(".directory-header .action-buttons, .directory-header .header-actions, .header-actions, .action-buttons, .directory-header") ?? root;
+  if (!header?.append) return null;
   const button = document.createElement("button");
   button.type = "button";
   button.className = "emberwright-import-btn";
-  button.innerHTML = `<i class="fa-solid fa-file-import"></i> ${game.i18n.localize("EMBERWRIGHT.Import.Button")}`;
-  button.addEventListener("click", () => pickAndImportSpellbook());
+  button.innerHTML = `<i class="fa-solid fa-file-import"></i> ${label}`;
+  button.addEventListener("click", (event) => {
+    event.preventDefault?.();
+    Promise.resolve()
+      .then(() => onImport())
+      .catch((error) => notifyError(error));
+  });
   header.append(button);
+  return button;
+}
+
+function addDirectoryButton(app, element) {
+  try {
+    const root = element instanceof HTMLElement ? element : element?.[0] ?? app?.element;
+    const canImport = Boolean(game.user?.isGM || [...(game.actors ?? [])].some((actor) => userCanManage(actor)));
+    const button = mountDirectoryImportButton(root, {
+      canImport,
+      label: game.i18n.localize("EMBERWRIGHT.Import.Button"),
+      onImport: () => pickAndImportSpellbook()
+    });
+    if (canImport && root && !button && !root.querySelector?.(".emberwright-import-btn")) {
+      ui.notifications.warn(game.i18n.localize("EMBERWRIGHT.Import.NoDirectory"));
+    }
+  } catch (error) {
+    notifyError(error);
+  }
 }
 
 export function registerSpellbookUi() {
-  Hooks.on("getHeaderControlsActorSheetV2", addHeaderControl);
+  for (const hook of [
+    "getHeaderControlsHeroSheet",
+    "getHeaderControlsCrucibleBaseActorSheet",
+    "getHeaderControlsActorSheetV2"
+  ]) {
+    Hooks.on(hook, addHeaderControl);
+  }
   Hooks.on("getActorSheetHeaderButtons", addSheetButton);
   Hooks.on("renderActorDirectory", addDirectoryButton);
+  bindSpellbookMenuFallback();
 }
 
 export { MODULE_ID };

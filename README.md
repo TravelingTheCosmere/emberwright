@@ -17,7 +17,7 @@ This repository does not bundle Crucible, Ember, or Foundry proprietary art or r
 
 ## Web planner
 
-The page is static. There is no backend. Character files stay in the browser and are saved to `localStorage` per character.
+The page is static. There is no backend. Character files stay in the browser and are saved to `localStorage` per character. The footer shows the package version as `Beta 0.x.y`.
 
 1. Load a Foundry actor JSON export or an Ember Character Builder JSON file by drag-and-drop or the file picker.
 2. Combine the character's known runes, gestures, and inflections.
