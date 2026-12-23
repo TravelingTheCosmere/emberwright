@@ -12,7 +12,7 @@ const web = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
 test("module.json has the Foundry v14 Emberwright identity", () => {
   assert.equal(manifest.id, "emberwright");
   assert.equal(manifest.title, "Emberwright");
-  assert.equal(manifest.version, "0.3.1");
+  assert.equal(manifest.version, "0.3.2");
   assert.equal(manifest.compatibility.minimum, "14.371");
   assert.equal(manifest.compatibility.verified, "14");
   assert.equal(manifest.relationships.systems[0].id, "crucible");

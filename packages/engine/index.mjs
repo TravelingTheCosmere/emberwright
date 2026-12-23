@@ -8,6 +8,7 @@ export {
   INFLECTION_DESCRIPTIONS,
   RUNE_DESCRIPTIONS,
   componentDescription,
+  gestureDescription,
   describeSpell
 } from "./descriptions.mjs";
 export {

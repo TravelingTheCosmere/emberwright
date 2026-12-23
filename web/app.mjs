@@ -8,6 +8,7 @@ import {
   createIconElement,
   damageLabel,
   describeSpell,
+  gestureDescription,
   emptySpellbook,
   exportSpellbookFile,
   knownComponents,
@@ -188,6 +189,8 @@ function applyCharacter(character, saved = {}) {
   state.targetDc = saved.targetDc ?? "";
   // Older saves stored only a typed DC; treat that as a custom value.
   state.targetPreset = saved.targetPreset ?? (state.targetDc !== "" ? "custom" : "");
+  // Saves made before v0.3.2 could keep a typed DC beside a preset or None.
+  if (state.targetPreset !== "custom") state.targetDc = "";
   // A newly loaded or switched character starts from its own default name:
   // drop any name typed for the previous character and clear the input itself.
   state.spellName = "";
@@ -273,8 +276,17 @@ function renderDefensePresets() {
       button.append(dc);
     }
     button.addEventListener("click", () => {
-      state.targetPreset = state.targetPreset === option.id ? "" : option.id;
-      if (option.id === "custom") queueMicrotask(() => els.targetDc.focus());
+      // Radio behavior: clicking the active Low / Moderate / High / Custom / None
+      // keeps it selected. None is the explicit way to clear the target.
+      if (option.id === "custom") {
+        state.targetPreset = "custom";
+        queueMicrotask(() => els.targetDc.focus());
+      } else {
+        // A preset or None replaces any typed Custom DC, so clear the input.
+        state.targetPreset = option.id;
+        state.targetDc = "";
+      }
+      els.targetDc.value = state.targetDc;
       persist();
       render();
     });
@@ -397,7 +409,8 @@ function renderChoices(host, entries, kind, emptyEl, descEl) {
   });
   if (descEl) {
     const activeId = state.selection[kind];
-    const desc = activeId ? componentDescription(kind, activeId) : "";
+    let desc = activeId ? componentDescription(kind, activeId) : "";
+    if (kind === "gesture" && activeId) desc = gestureDescription(activeId, currentPreview(), state.selection) || desc;
     descEl.hidden = !desc;
     descEl.textContent = desc;
   }
