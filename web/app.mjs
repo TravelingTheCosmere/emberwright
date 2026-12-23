@@ -139,7 +139,7 @@ function hydrateStaticStatIcons() {
 
 function setStatus(message, isError = false) {
   els.status.textContent = message;
-  els.status.style.color = isError ? "var(--danger)" : "var(--ink-3)";
+  els.status.className = isError ? "status is-error" : message ? "status is-success" : "status";
 }
 
 function readIndex() {

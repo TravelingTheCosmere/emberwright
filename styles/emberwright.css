@@ -1,15 +1,20 @@
 .emberwright-spellbook {
   --ew-plate: #15120f;
   --ew-card: #1c1814;
-  --ew-edge: #362d24;
+  --ew-raised: #2b251e;
+  --ew-line: rgba(239, 230, 214, 0.08);
+  --ew-line-strong: rgba(239, 230, 214, 0.16);
   --ew-brass: #b89258;
-  --ew-brass-soft: rgba(184, 146, 88, 0.25);
   --ew-ink: #efe6d6;
-  --ew-muted: #a89884;
+  --ew-ink-2: #b8a995;
+  --ew-muted: #a3947f;
   --ew-ember: #d46d34;
-  --ew-rune: #c88a4b;
+  --ew-rune: #b89258;
+  --ew-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ew-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   color: var(--ew-ink);
   font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 
 .emberwright-spellbook [data-rune="control"]      { --ew-rune: #9f88d6; }
@@ -30,7 +35,7 @@
   flex-shrink: 0;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.55;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -40,26 +45,28 @@
   flex-direction: column;
   background: var(--ew-plate);
   color: var(--ew-ink);
-  padding: 14px;
+  padding: 12px;
+  scrollbar-color: #4d4134 var(--ew-plate);
+  scrollbar-width: thin;
 }
 
 .emberwright-head {
-  padding-bottom: 10px;
+  padding-bottom: 12px;
   margin-bottom: 12px;
-  border-bottom: 1px solid var(--ew-edge);
+  border-bottom: 1px solid var(--ew-line);
 }
 .emberwright-head-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 .emberwright-seal {
   width: 36px;
   height: 36px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--ew-brass-soft);
-  border-radius: 4px;
+  border: 1px solid var(--ew-line-strong);
+  border-radius: 8px;
   background: var(--ew-card);
   color: var(--ew-brass);
   flex-shrink: 0;
@@ -67,7 +74,8 @@
 .emberwright-head h2 {
   margin: 0 0 2px;
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 .emberwright-actor,
 .emberwright-empty,
@@ -82,30 +90,29 @@
   margin: 0;
   padding: 12px;
   background: var(--ew-card);
-  border: 1px solid var(--ew-edge);
-  border-radius: 4px;
+  border: 1px solid var(--ew-line);
+  border-radius: 8px;
 }
 
 .emberwright-spells {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--ew-edge);
+  border-top: 1px solid var(--ew-line);
 }
 .emberwright-spells li {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   align-items: flex-start;
-  padding: 10px 8px;
+  padding: 12px 8px;
   background: transparent;
-  border-bottom: 1px solid var(--ew-edge);
-  border-left: 2px solid var(--ew-rune);
+  border-bottom: 1px solid var(--ew-line);
 }
 .emberwright-spell-main {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 .emberwright-rune-seal {
@@ -113,18 +120,18 @@
   height: 32px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--ew-edge);
-  border-radius: 4px;
+  border: 1px solid var(--ew-line);
+  border-radius: 6px;
   background: var(--ew-card);
   color: var(--ew-rune);
   flex-shrink: 0;
   margin-top: 2px;
 }
 .emberwright-spell-copy { min-width: 0; }
-.emberwright-spells strong { display: block; font-size: 15px; font-weight: 600; color: var(--ew-ink); }
+.emberwright-spells strong { display: block; font-size: 15px; font-weight: 500; color: var(--ew-ink); }
 .emberwright-spell-stats {
   display: block;
-  margin-top: 3px;
+  margin-top: 4px;
   font-variant-numeric: tabular-nums;
 }
 .emberwright-spell-summary {
@@ -138,23 +145,51 @@
   min-height: 32px;
   padding: 0 12px;
   font-size: 13px;
+  font-weight: 500;
   color: var(--ew-ink);
   background: var(--ew-card);
-  border: 1px solid var(--ew-edge);
-  border-radius: 4px;
+  border: 1px solid var(--ew-line-strong);
+  border-radius: 8px;
+  transition:
+    color 150ms var(--ew-ease-out),
+    background-color 150ms var(--ew-ease-out),
+    border-color 150ms var(--ew-ease-out),
+    transform 140ms var(--ew-ease-out);
 }
-.emberwright-spellbook button:hover {
-  border-color: var(--ew-brass);
+.emberwright-spellbook button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 .emberwright-spellbook button[data-action="cast"] {
   background: var(--ew-ember);
   border-color: var(--ew-ember);
   color: #16100b;
-  font-weight: 600;
+  font-weight: 500;
   flex-shrink: 0;
 }
 .emberwright-spellbook button:focus-visible { outline: 2px solid var(--ew-ember); outline-offset: 2px; }
+.emberwright-spellbook button:disabled { opacity: 0.45; cursor: not-allowed; }
 .emberwright-hint { margin: 12px 0 0; }
+
+@media (hover: hover) and (pointer: fine) {
+  .emberwright-spellbook button:hover:not(:disabled) {
+    border-color: #4d4134;
+    background: var(--ew-raised);
+  }
+  .emberwright-spellbook button[data-action="cast"]:hover:not(:disabled) {
+    background: #df7b42;
+    border-color: #df7b42;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emberwright-spellbook button {
+    transition-property: color, background-color, border-color, opacity;
+    transition-duration: 120ms;
+  }
+  .emberwright-spellbook button:active:not(:disabled) {
+    transform: none;
+  }
+}
 
 /* The template part renders one root element; let it fill and scroll inside the window. */
 .emberwright-spellbook .emberwright-body {
