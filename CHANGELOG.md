@@ -2,6 +2,15 @@
 
 All notable changes to Emberwright are listed here. Versions follow semantic versioning while the project is in beta.
 
+## 0.4.0
+
+Native Crucible UI integrations for saved spells, styled to blend cleanly with Crucible's own sheets and dialogs.
+
+- **Cast Window integration:** adds a native **Saved Spells** strip above the component pickers in Crucible's Cast Spell dialog (clicking a spell populates Rune, Gesture, and Inflection through Crucible's own selects) and a compact **Live Readout** below the pickers showing Cost, Range, Effect (Damage, Healing, Rallying, Resistance, or Cleanse), Target/Defense, and 3d8 hit/crit/miss odds against the character's level Moderate defense preset. Crucible's Cast Spell button and roll flow are unchanged.
+- **Hero Sheet Spellbook section:** adds an idempotent native **Spellbook** section on the Hero sheet's Spells tab between Metamagic Inflections and Iconic Spells, with runtime rune icons, compact tags (and a `Can't cast` tag when uncastable), a plain **Cast** button, and `emberwright.spell` drag handles compatible with Foundry's hotbar and Command Dock.
+- **Client settings toggles:** adds `castWindowIntegration` and `sheetSpellbookIntegration` client settings (both enabled by default) so players can turn either integration off.
+- **Public API:** exposes `getSavedSpells`, `getSpellSummary`, `getCastReadout`, `resolveRuneIconPath`, `buildSpellDragData`, and dual-signature `castSavedSpell(actor, spellId)` on `game.modules.get("emberwright").api` for Command Dock and other add-ons.
+
 ## 0.3.4
 
 Fixes found by checking every spell combination against Crucible 0.12.0.
