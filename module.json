@@ -2,7 +2,7 @@
   "id": "emberwright",
   "title": "Emberwright",
   "description": "Import Emberwright spellbooks, cast saved composed spells, and export actor spellbooks for Crucible and Ember.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "compatibility": {
     "minimum": "14.371",
     "verified": "14"
