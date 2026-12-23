@@ -1,0 +1,14 @@
+{
+  "id": "builderHero0001",
+  "name": "Fixture Builder",
+  "ancestryId": "human",
+  "backgroundMode": "ember",
+  "abilities": {
+    "intellect": { "base": 3, "increases": 1, "bonus": 0 },
+    "presence": { "base": 2, "increases": 0, "bonus": 0 }
+  },
+  "talentIds": [],
+  "runes": ["frost"],
+  "gestures": ["ray"],
+  "inflections": ["extend"]
+}

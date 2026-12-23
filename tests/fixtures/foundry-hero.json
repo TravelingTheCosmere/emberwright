@@ -1,0 +1,20 @@
+{
+  "_id": "heroFoundry00001",
+  "name": "Fixture Caster",
+  "type": "hero",
+  "system": {
+    "abilities": {
+      "intellect": { "base": 4, "increases": 0, "bonus": 0 },
+      "presence": { "base": 2, "increases": 0, "bonus": 0 },
+      "wisdom": { "base": 3, "increases": 0, "bonus": 0 }
+    }
+  },
+  "items": [
+    { "_id": "item-rune", "name": "Rune: Flame", "type": "talent", "system": { "spellcraft": "flame", "keywords": ["rune"] } },
+    { "_id": "item-touch", "name": "Gesture: Touch", "type": "talent", "system": { "spellcraft": "touch", "keywords": ["gesture"] } },
+    { "_id": "item-arrow", "name": "Gesture: Arrow", "type": "talent", "system": { "spellcraft": "arrow", "keywords": ["gesture"] } },
+    { "_id": "item-reach", "name": "Inflection: Reach", "type": "talent", "system": { "spellcraft": "reach", "keywords": ["inflection"] } },
+    { "_id": "item-runesmith", "name": "Runesmith Flame", "type": "loot", "system": { "spellcraft": "flame" }, "flags": { "ember": { "runesmith": true } } }
+  ],
+  "flags": {}
+}

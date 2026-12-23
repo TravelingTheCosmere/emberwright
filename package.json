@@ -1,0 +1,16 @@
+{
+  "name": "emberwright",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Emberwright spell and rune planner for Ember and Crucible",
+  "author": "Greywolf Games",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "lint": "node scripts/lint.mjs",
+    "package": "node scripts/package.mjs",
+    "build:web": "node web/build.mjs",
+    "serve:web": "npm run build:web && python3 -m http.server 4173 --directory web/dist"
+  }
+}
