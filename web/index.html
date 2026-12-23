@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1015">
+  <meta name="description" content="Emberwright is a spell and rune planner for Ember and Crucible. Load a character file and compose spells from the runes, gestures, and inflections that hero knows.">
+  <title>Emberwright — Greywolf Games</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%230e1015'/><circle cx='8' cy='9' r='4' fill='%23f59e0b'/></svg>">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to planner</a>
+  <header class="site-header">
+    <div>
+      <p class="eyebrow"><a href="https://greywolfgames.net">Greywolf Games</a></p>
+      <h1>Emberwright</h1>
+      <p class="lede">Spell and rune planner for Ember and Crucible. Load a character file; the planner lists only what that hero knows.</p>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="panel" aria-labelledby="load-heading">
+      <h2 id="load-heading">Load a character</h2>
+      <p>Drop a Foundry actor JSON export or an Ember Character Builder JSON file. The file stays in this browser.</p>
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-controls="character-file" aria-describedby="drop-help">
+        <p id="drop-help">Drag a character file here, or choose one.</p>
+        <label class="file-label" for="character-file">Choose character file</label>
+        <input id="character-file" type="file" accept=".json,application/json">
+      </div>
+      <p id="load-status" class="status" role="status" aria-live="polite"></p>
+      <div id="saved-characters" class="saved-characters" hidden>
+        <label for="character-select">Saved in this browser</label>
+        <select id="character-select"></select>
+      </div>
+    </section>
+
+    <section id="empty-state" class="panel empty" aria-labelledby="empty-heading">
+      <h2 id="empty-heading">No character loaded</h2>
+      <p>Emberwright does not ship sample heroes or a full rune list. Load a character file to see that hero’s runes, gestures, and inflections.</p>
+    </section>
+
+    <div id="planner" hidden>
+      <section class="panel" aria-labelledby="character-heading">
+        <h2 id="character-heading">Character</h2>
+        <p id="character-summary"></p>
+        <div id="runesmith-note" hidden></div>
+      </section>
+
+      <section class="panel" aria-labelledby="compose-heading">
+        <h2 id="compose-heading">Compose</h2>
+        <div class="compose-grid">
+          <fieldset>
+            <legend>Runes this character knows</legend>
+            <div id="rune-list" class="chip-list" role="radiogroup" aria-label="Known runes"></div>
+            <p id="rune-empty" class="muted" hidden>This character knows no runes.</p>
+          </fieldset>
+          <fieldset>
+            <legend>Gestures this character knows</legend>
+            <div id="gesture-list" class="chip-list" role="radiogroup" aria-label="Known gestures"></div>
+            <p id="gesture-empty" class="muted" hidden>This character knows no gestures.</p>
+          </fieldset>
+          <fieldset>
+            <legend>Inflections this character knows</legend>
+            <div id="inflection-list" class="chip-list" role="radiogroup" aria-label="Known inflections"></div>
+            <p id="inflection-empty" class="muted" hidden>This character knows no inflections. You can still compose without one.</p>
+          </fieldset>
+        </div>
+
+        <div class="target-row">
+          <label for="target-dc">Target DC (optional)</label>
+          <input id="target-dc" type="number" inputmode="numeric" min="0" step="1" placeholder="From the target">
+        </div>
+
+        <dl id="preview" class="preview" aria-live="polite">
+          <div><dt>Action cost</dt><dd id="preview-action">—</dd></div>
+          <div><dt>Focus cost</dt><dd id="preview-focus">—</dd></div>
+          <div><dt>Range</dt><dd id="preview-range">—</dd></div>
+          <div><dt>Damage</dt><dd id="preview-damage">—</dd></div>
+          <div><dt>Target DC</dt><dd id="preview-dc">—</dd></div>
+        </dl>
+        <p id="preview-name" class="preview-name"></p>
+        <div class="actions">
+          <button type="button" id="add-compare">Add to compare</button>
+          <button type="button" id="save-spell">Save to spellbook</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="compare-heading">
+        <h2 id="compare-heading">Compare combinations</h2>
+        <p class="muted">Pin combinations side by side. Comparisons stay with this character in this browser.</p>
+        <div id="compare-board" class="compare-board"></div>
+        <p id="compare-empty" class="muted">No combinations pinned yet.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="book-heading">
+        <h2 id="book-heading">Spellbook</h2>
+        <label for="book-name">Spellbook name</label>
+        <input id="book-name" type="text" maxlength="80" value="Spellbook">
+        <ul id="spell-list" class="spell-list"></ul>
+        <p id="spell-empty" class="muted">No spells saved yet.</p>
+        <div class="actions">
+          <button type="button" id="export-book">Export .emberwright.json</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>Emberwright is published by <a href="https://greywolfgames.net">Greywolf Games</a>. Character data stays in your browser. This planner does not include Crucible, Ember, or Foundry rules text or art.</p>
+  </footer>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>
