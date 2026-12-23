@@ -15,18 +15,25 @@ const state = {
   character: null,
   known: null,
   selection: { rune: "", gesture: "", inflection: "" },
-  compare: [],
+  compareIds: [],
   spellbook: emptySpellbook(),
-  targetDc: ""
+  targetDc: "",
+  spellName: "",
+  autoName: "",
+  changing: false,
+  renamingId: ""
 };
 
 const els = {
+  loadPanel: document.getElementById("load-panel"),
   dropzone: document.getElementById("dropzone"),
   file: document.getElementById("character-file"),
   status: document.getElementById("load-status"),
   empty: document.getElementById("empty-state"),
   planner: document.getElementById("planner"),
-  summary: document.getElementById("character-summary"),
+  characterBar: document.getElementById("character-bar"),
+  characterName: document.getElementById("character-name"),
+  characterStats: document.getElementById("character-stats"),
   runesmith: document.getElementById("runesmith-note"),
   runes: document.getElementById("rune-list"),
   gestures: document.getElementById("gesture-list"),
@@ -40,9 +47,11 @@ const els = {
   previewRange: document.getElementById("preview-range"),
   previewDamage: document.getElementById("preview-damage"),
   previewDc: document.getElementById("preview-dc"),
-  previewName: document.getElementById("preview-name"),
+  previewName: document.getElementById("spell-card-heading"),
+  previewParts: document.getElementById("preview-parts"),
+  spellName: document.getElementById("spell-name"),
   compareBoard: document.getElementById("compare-board"),
-  compareEmpty: document.getElementById("compare-empty"),
+  compareHelp: document.getElementById("compare-help"),
   bookName: document.getElementById("book-name"),
   spellList: document.getElementById("spell-list"),
   spellEmpty: document.getElementById("spell-empty"),
@@ -52,7 +61,7 @@ const els = {
 
 function setStatus(message, isError = false) {
   els.status.textContent = message;
-  els.status.style.color = isError ? "var(--danger)" : "var(--muted)";
+  els.status.style.color = isError ? "var(--danger)" : "var(--ink-3)";
 }
 
 function readIndex() {
@@ -70,14 +79,13 @@ function writeIndex(entries) {
 function persist() {
   if (!state.character) return;
   const key = characterKey(state.character);
-  const payload = {
+  localStorage.setItem(storageKey(key), JSON.stringify({
     character: state.character,
     selection: state.selection,
-    compare: state.compare,
+    compareIds: state.compareIds,
     spellbook: state.spellbook,
     targetDc: state.targetDc
-  };
-  localStorage.setItem(storageKey(key), JSON.stringify(payload));
+  }));
   const index = readIndex().filter((entry) => entry.key !== key);
   index.unshift({ key, name: state.character.name, source: state.character.source });
   writeIndex(index);
@@ -96,9 +104,13 @@ function applyCharacter(character, saved = {}) {
   state.character = character;
   state.known = knownComponents(character);
   state.selection = saved.selection ?? { rune: "", gesture: "", inflection: "" };
-  state.compare = Array.isArray(saved.compare) ? saved.compare : [];
+  state.compareIds = Array.isArray(saved.compareIds) ? saved.compareIds : [];
   state.spellbook = saved.spellbook ?? emptySpellbook();
   state.targetDc = saved.targetDc ?? "";
+  state.spellName = "";
+  state.autoName = "";
+  state.changing = false;
+  state.renamingId = "";
   persist();
   render();
 }
@@ -109,7 +121,7 @@ async function loadFile(file) {
     const text = await file.text();
     const character = parseCharacter(text);
     applyCharacter(character);
-    setStatus(`Loaded ${character.name} from ${character.source === "builder-hero" ? "Ember Character Builder" : "Foundry actor"} JSON.`);
+    setStatus(`Loaded ${character.name}`);
   } catch (error) {
     setStatus(error?.message ?? String(error), true);
   }
@@ -120,32 +132,74 @@ function currentPreview() {
   return previewSpell(state.character, state.selection, { target });
 }
 
-function renderChips(host, entries, kind, emptyEl) {
-  host.replaceChildren();
-  emptyEl.hidden = entries.length > 0;
-  if (kind === "inflection") {
-    host.append(chipButton("None", "", kind, !state.selection.inflection));
-  }
-  for (const entry of entries) {
-    host.append(chipButton(entry.name || entry.id, entry.id, kind, state.selection[kind] === entry.id));
-  }
+function previewFor(selection) {
+  return previewSpell(state.character, selection, {
+    target: state.targetDc === "" ? null : { dc: Number(state.targetDc) }
+  });
 }
 
-function chipButton(label, id, kind, active) {
+function choiceButton(label, id, kind, active) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "chip";
+  button.className = "choice";
   button.setAttribute("role", "radio");
   button.setAttribute("aria-checked", active ? "true" : "false");
+  button.tabIndex = active ? 0 : -1;
   button.dataset.kind = kind;
   button.dataset.id = id;
   button.textContent = label;
-  button.addEventListener("click", () => {
-    state.selection[kind] = id;
-    persist();
-    render();
-  });
+  button.addEventListener("click", () => selectChoice(kind, id));
+  button.addEventListener("keydown", (event) => moveChoice(event, kind));
   return button;
+}
+
+function syncSpellName() {
+  const preview = currentPreview();
+  if (!preview.ready) return;
+  if (!state.spellName || state.spellName === state.autoName) {
+    state.spellName = preview.name;
+  }
+  state.autoName = preview.name;
+}
+
+function selectChoice(kind, id) {
+  state.selection[kind] = id;
+  syncSpellName();
+  persist();
+  render();
+  const selected = document.querySelector(`.choice[data-kind="${kind}"][aria-checked="true"]`);
+  selected?.focus();
+}
+
+function moveChoice(event, kind) {
+  const keys = ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "Home", "End"];
+  if (!keys.includes(event.key)) return;
+  const buttons = [...document.querySelectorAll(`.choice[data-kind="${kind}"]`)];
+  if (!buttons.length) return;
+  event.preventDefault();
+  const index = buttons.findIndex((button) => button.getAttribute("aria-checked") === "true");
+  let next = index < 0 ? 0 : index;
+  if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (next + 1) % buttons.length;
+  if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (next - 1 + buttons.length) % buttons.length;
+  if (event.key === "Home") next = 0;
+  if (event.key === "End") next = buttons.length - 1;
+  selectChoice(kind, buttons[next].dataset.id);
+}
+
+function renderChoices(host, entries, kind, emptyEl) {
+  host.replaceChildren();
+  emptyEl.hidden = entries.length > 0;
+  const options = kind === "inflection" ? [{ id: "", name: "None" }, ...entries] : entries;
+  const hasActive = options.some((entry) => state.selection[kind] === entry.id);
+  options.forEach((entry, index) => {
+    const active = hasActive ? state.selection[kind] === entry.id : index === 0 && kind === "inflection";
+    host.append(choiceButton(entry.name || entry.id, entry.id, kind, active));
+  });
+}
+
+function rangeLabel(preview) {
+  if (!preview?.ready) return "—";
+  return preview.range ? `${preview.range} ft` : "Self";
 }
 
 function renderPreview() {
@@ -156,42 +210,75 @@ function renderPreview() {
     els.previewRange.textContent = "—";
     els.previewDamage.textContent = "—";
     els.previewDc.textContent = "—";
-    els.previewName.textContent = "Choose a rune and a gesture this character knows.";
+    els.previewName.textContent = "Choose a rune and a gesture";
+    els.previewParts.textContent = "The card fills in as you choose from this character";
     return;
   }
   els.previewAction.textContent = String(preview.cost.action);
   els.previewFocus.textContent = String(preview.cost.focus);
-  els.previewRange.textContent = preview.range ? `${preview.range} ft` : "Self / special";
+  els.previewRange.textContent = rangeLabel(preview);
   els.previewDamage.textContent = `${preview.damage.total} ${preview.damage.type}`.trim();
   els.previewDc.textContent = preview.dc != null ? String(preview.dc) : (preview.defense || "—");
-  els.previewName.textContent = preview.name;
+  syncSpellName();
+  els.previewName.textContent = state.spellName || preview.name;
+  els.previewParts.textContent = [state.selection.rune, state.selection.gesture, state.selection.inflection || "no inflection"]
+    .filter(Boolean)
+    .join(" · ");
+  if (document.activeElement !== els.spellName) {
+    els.spellName.value = state.spellName || preview.name;
+  }
+}
+
+function selectedCompareSpells() {
+  return state.compareIds
+    .map((id) => state.spellbook.spells.find((spell) => spell.id === id))
+    .filter(Boolean)
+    .slice(0, 3);
 }
 
 function renderCompare() {
+  const spells = selectedCompareSpells();
   els.compareBoard.replaceChildren();
-  els.compareEmpty.hidden = state.compare.length > 0;
-  for (const [index, selection] of state.compare.entries()) {
-    const preview = previewSpell(state.character, selection, {
-      target: state.targetDc === "" ? null : { dc: Number(state.targetDc) }
-    });
+  els.compareBoard.hidden = spells.length < 2;
+  els.compareHelp.hidden = state.spellbook.spells.length === 0;
+  if (spells.length < 2) {
+    els.compareHelp.textContent = state.spellbook.spells.length
+      ? "Select two or three saved spells to compare them side by side"
+      : "";
+    return;
+  }
+  els.compareHelp.textContent = "Comparing the selected spells";
+  for (const spell of spells) {
+    const preview = previewFor(spell);
     const card = document.createElement("article");
     card.className = "compare-card";
-    const rangeLabel = preview.range ? `${preview.range} ft` : "—";
-    card.innerHTML = `<h3>${preview.name || "Incomplete"}</h3>
-      <p>Action ${preview.cost?.action ?? "—"} · Focus ${preview.cost?.focus ?? "—"}</p>
-      <p>Range ${rangeLabel} · Damage ${preview.damage ? `${preview.damage.total} ${preview.damage.type}` : "—"}</p>
-      <p>DC ${preview.dc ?? preview.defense ?? "—"}</p>`;
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.textContent = "Remove";
-    remove.addEventListener("click", () => {
-      state.compare.splice(index, 1);
-      persist();
-      render();
-    });
-    card.append(remove);
+    const title = document.createElement("h3");
+    title.textContent = spell.name;
+    const cost = document.createElement("p");
+    cost.textContent = `Action ${preview.cost?.action ?? "—"} · Focus ${preview.cost?.focus ?? "—"}`;
+    const rest = document.createElement("p");
+    rest.textContent = `Range ${rangeLabel(preview)} · Damage ${preview.damage ? `${preview.damage.total} ${preview.damage.type}` : "—"}`;
+    const dc = document.createElement("p");
+    dc.textContent = `DC ${preview.dc ?? preview.defense ?? "—"}`;
+    card.append(title, cost, rest, dc);
     els.compareBoard.append(card);
   }
+}
+
+function toggleCompare(id, checked) {
+  if (checked) {
+    if (state.compareIds.includes(id)) return;
+    if (state.compareIds.length >= 3) {
+      setStatus("Compare holds three spells. Clear one to add another", true);
+      renderSpellbook();
+      return;
+    }
+    state.compareIds.push(id);
+  } else {
+    state.compareIds = state.compareIds.filter((entry) => entry !== id);
+  }
+  persist();
+  render();
 }
 
 function renderSpellbook() {
@@ -200,17 +287,67 @@ function renderSpellbook() {
   els.spellEmpty.hidden = state.spellbook.spells.length > 0;
   for (const spell of state.spellbook.spells) {
     const item = document.createElement("li");
-    const preview = previewSpell(state.character, spell);
-    item.innerHTML = `<div><strong>${spell.name}</strong><div class="muted">${preview.ready ? `${preview.cost.action} AP · ${preview.cost.focus} Focus` : spell.id}</div></div>`;
+    item.className = "spell-entry";
+    const preview = previewFor(spell);
+
+    const pick = document.createElement("input");
+    pick.type = "checkbox";
+    pick.checked = state.compareIds.includes(spell.id);
+    pick.setAttribute("aria-label", `Compare ${spell.name}`);
+    pick.addEventListener("change", () => toggleCompare(spell.id, pick.checked));
+
+    const body = document.createElement("div");
+    if (state.renamingId === spell.id) {
+      const input = document.createElement("input");
+      input.type = "text";
+      input.value = spell.name;
+      input.maxLength = 80;
+      input.setAttribute("aria-label", "Rename spell");
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          spell.name = input.value.trim() || spell.name;
+          state.renamingId = "";
+          persist();
+          render();
+        }
+        if (event.key === "Escape") {
+          state.renamingId = "";
+          render();
+        }
+      });
+      body.append(input);
+      queueMicrotask(() => input.focus());
+    } else {
+      const title = document.createElement("h3");
+      title.textContent = spell.name;
+      const meta = document.createElement("p");
+      meta.className = "spell-meta";
+      meta.textContent = preview.ready
+        ? `${preview.cost.action} action · ${preview.cost.focus} focus · ${rangeLabel(preview)} · ${preview.damage.total} ${preview.damage.type}`
+        : spell.id;
+      body.append(title, meta);
+    }
+
+    const tools = document.createElement("div");
+    tools.className = "spell-tools";
+    const rename = document.createElement("button");
+    rename.type = "button";
+    rename.textContent = "Rename";
+    rename.addEventListener("click", () => {
+      state.renamingId = spell.id;
+      render();
+    });
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.textContent = "Remove";
+    remove.textContent = "Delete";
     remove.addEventListener("click", () => {
       state.spellbook.spells = state.spellbook.spells.filter((entry) => entry.id !== spell.id);
+      state.compareIds = state.compareIds.filter((id) => id !== spell.id);
       persist();
       render();
     });
-    item.append(remove);
+    tools.append(rename, remove);
+    item.append(pick, body, tools);
     els.spellList.append(item);
   }
 }
@@ -230,12 +367,18 @@ function renderSaved() {
 
 function render() {
   const loaded = Boolean(state.character);
-  els.empty.hidden = loaded;
-  els.planner.hidden = !loaded;
+  const showLoad = !loaded || state.changing;
+  els.loadPanel.hidden = !showLoad;
+  els.empty.hidden = loaded && !state.changing;
+  els.characterBar.hidden = !loaded || state.changing;
+  els.planner.hidden = !loaded || state.changing;
   renderSaved();
   if (!loaded) return;
+
   const known = state.known;
-  els.summary.textContent = `${state.character.name} · ${known.runes.length} runes · ${known.gestures.length} gestures · ${known.inflections.length} inflections`;
+  els.characterName.textContent = state.character.name;
+  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  els.characterStats.textContent = `${count(known.runes.length, "rune", "runes")} · ${count(known.gestures.length, "gesture", "gestures")} · ${count(known.inflections.length, "inflection", "inflections")}`;
   if (known.runesmith.length) {
     els.runesmith.hidden = false;
     els.runesmith.textContent = `Runesmith items: ${known.runesmith.map((entry) => entry.name).join(", ")}`;
@@ -243,13 +386,15 @@ function render() {
     els.runesmith.hidden = true;
     els.runesmith.textContent = "";
   }
-  renderChips(els.runes, known.runes, "rune", els.runeEmpty);
-  renderChips(els.gestures, known.gestures, "gesture", els.gestureEmpty);
-  renderChips(els.inflections, known.inflections, "inflection", els.inflectionEmpty);
+  if (state.changing) return;
+
+  renderChoices(els.runes, known.runes, "rune", els.runeEmpty);
+  renderChoices(els.gestures, known.gestures, "gesture", els.gestureEmpty);
+  renderChoices(els.inflections, known.inflections, "inflection", els.inflectionEmpty);
   els.targetDc.value = state.targetDc;
   renderPreview();
-  renderCompare();
   renderSpellbook();
+  renderCompare();
 }
 
 els.file.addEventListener("change", () => loadFile(els.file.files?.[0]));
@@ -281,33 +426,31 @@ els.targetDc.addEventListener("input", () => {
   renderPreview();
   renderCompare();
 });
-document.getElementById("add-compare").addEventListener("click", () => {
+els.spellName.addEventListener("input", () => {
+  state.spellName = els.spellName.value;
   const preview = currentPreview();
-  if (!preview.ready) {
-    setStatus("Choose a rune and a gesture before comparing.", true);
-    return;
-  }
-  state.compare.push({ ...state.selection });
-  persist();
-  render();
+  if (preview.ready) els.previewName.textContent = state.spellName || preview.name;
 });
 document.getElementById("save-spell").addEventListener("click", () => {
   const preview = currentPreview();
   if (!preview.ready) {
-    setStatus("Choose a rune and a gesture before saving.", true);
+    setStatus("Choose a rune and a gesture before saving", true);
     return;
   }
+  const name = (state.spellName || els.spellName.value || preview.name).trim() || preview.name;
   state.spellbook.spells = state.spellbook.spells.filter((spell) => spell.id !== preview.id);
   state.spellbook.spells.push({
     id: preview.id,
     rune: state.selection.rune,
     gesture: state.selection.gesture,
     inflection: state.selection.inflection || "",
-    name: preview.name
+    name
   });
+  state.spellName = "";
+  state.autoName = "";
   persist();
   render();
-  setStatus(`Saved ${preview.name} to ${state.spellbook.name}.`);
+  setStatus(`Saved ${name}`);
 });
 els.bookName.addEventListener("change", () => {
   state.spellbook.name = els.bookName.value.trim() || "Spellbook";
@@ -327,6 +470,11 @@ document.getElementById("export-book").addEventListener("click", () => {
   link.download = `${slug}.emberwright.json`;
   link.click();
   URL.revokeObjectURL(url);
+});
+document.getElementById("change-character").addEventListener("click", () => {
+  state.changing = true;
+  render();
+  els.dropzone.focus();
 });
 els.savedSelect.addEventListener("change", () => restore(els.savedSelect.value));
 
