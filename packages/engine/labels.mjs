@@ -45,11 +45,73 @@ export function spellPartsLabel(selection = {}, known = null) {
  */
 export function damageLabel(damage) {
   if (!damage) return "—";
+  if (damage.cleanse) return "Cleanse";
   if (damage.restoration) {
     const word = damage.resource === "morale" ? "rallying" : "healing";
     return damage.total ? `${damage.total} ${word}` : word[0].toUpperCase() + word.slice(1);
   }
   return `${damage.total} ${damage.type || ""}`.trim();
+}
+
+const TYPE_NAMES = {
+  psychic: "Psychic", corruption: "Corruption", acid: "Acid", fire: "Fire", cold: "Cold",
+  radiant: "Radiant", physical: "Physical", poison: "Poison", void: "Void", electricity: "Electricity",
+  bludgeoning: "Bludgeoning", piercing: "Piercing", slashing: "Slashing"
+};
+
+export function damageTypeName(type) {
+  const key = String(type || "");
+  return TYPE_NAMES[key] || (key ? key[0].toUpperCase() + key.slice(1) : "");
+}
+
+/**
+ * Effect text for a composed spell preview, covering spells that do not deal
+ * damage when cast: Ward resistance, Aura damage each turn, Negate cleanse,
+ * Aspect buffs and curses, Sense, and summons.
+ */
+export function effectLabel(preview) {
+  if (!preview?.ready) return "—";
+  const dmg = preview.damage || {};
+  switch (preview.effect) {
+    case "resistance":
+      return `+${preview.resistance?.amount ?? dmg.base} ${damageTypeName(preview.resistance?.type || dmg.type)} resistance`.replace(/\s+/g, " ");
+    case "aura": {
+      const tick = preview.auraTick || {};
+      if (tick.restoration) return `${tick.amount} ${dmg.resource === "morale" ? "rallying" : "healing"} per turn`;
+      return `${tick.amount} ${dmg.type || ""} per turn`.replace(/\s+/g, " ");
+    }
+    case "cleanse":
+      return "Cleanse";
+    case "curse":
+      return "Curse";
+    case "aspect":
+      return "Self buff";
+    case "sense":
+      return "Sense";
+    case "summon":
+      return "Summon";
+    case "weapon":
+      return "Weapon damage";
+    default:
+      return damageLabel(dmg);
+  }
+}
+
+/** Heading for the effect figure: Damage, Healing, Rallying, Resistance, and so on. */
+export function effectHeading(preview) {
+  if (!preview?.ready) return "Damage";
+  switch (preview.effect) {
+    case "resistance": return "Resistance";
+    case "aura": return preview.auraTick?.restoration ? "Aura" : "Aura";
+    case "cleanse": return "Effect";
+    case "curse": return "Effect";
+    case "aspect": return "Effect";
+    case "sense": return "Effect";
+    case "summon": return "Effect";
+    default:
+      if (preview.damage?.restoration) return preview.damage.resource === "morale" ? "Rallying" : "Healing";
+      return "Damage";
+  }
 }
 
 /**

@@ -7,6 +7,8 @@ import {
   costSummary,
   createIconElement,
   damageLabel,
+  effectHeading,
+  effectLabel,
   describeSpell,
   gestureDescription,
   emptySpellbook,
@@ -354,6 +356,8 @@ function renderOdds(preview, defense) {
   const bonus = Number(preview.attackBonus) || 0;
   if (defense.kind === "restoration") {
     els.oddsHeading.textContent = `${defense.detail} ${dc} · 3d8 + ${bonus} to restore`;
+  } else if (defense.kind === "cleanse") {
+    els.oddsHeading.textContent = `Removal DC ${dc} · 3d8 + ${bonus} to cleanse`;
   } else {
     els.oddsHeading.textContent = `${activeTargetLabel()} defense ${dc} ${defense.label} · 3d8 + ${bonus}`;
   }
@@ -538,8 +542,8 @@ function renderPreview() {
   els.previewAction.textContent = String(preview.cost.action);
   els.previewFocus.textContent = String(preview.cost.focus);
   els.previewRange.textContent = rangeLabel(preview);
-  els.previewDamage.textContent = damageLabel(preview.damage);
-  els.previewDamageLabel.textContent = damageHeading(preview);
+  els.previewDamage.textContent = effectLabel(preview);
+  els.previewDamageLabel.textContent = effectHeading(preview);
   if (els.previewDamageIcon) els.previewDamageIcon.replaceChildren(icon("ui", damageIconKey(preview), 14));
   const heroism = Number(preview.cost.heroism) || 0;
   els.previewHeroismCell.hidden = heroism <= 0;
@@ -617,7 +621,8 @@ function renderCompare() {
     const costText = preview.ready ? costSummary(preview.cost, { style: "title" }) : "Action — · Focus —";
     stats.append(makeCompareRow("action", costText, Number(preview.cost?.heroism) > 0 ? "has-heroism" : ""));
     stats.append(makeCompareRow("range", `Range ${rangeLabel(preview)}`));
-    const dmgText = `${preview.damage?.restoration ? "" : "Damage "}${damageLabel(preview.damage)}`;
+    const plain = !["resistance", "aura", "cleanse", "curse", "aspect", "sense", "summon", "weapon"].includes(preview.effect);
+    const dmgText = `${plain && !preview.damage?.restoration ? "Damage " : ""}${effectLabel(preview)}`;
     stats.append(makeCompareRow(damageIconKey(preview), dmgText));
     const defense = defenseFor(preview, spell);
     const dcText = defense.usesDefense && preview.dc != null ? ` · DC ${preview.dc}` : "";
@@ -676,7 +681,7 @@ function renderSpellMeta(metaEl, preview, fallback, spell = {}) {
     items.push(makeMetaItem("heroism", `${preview.cost.heroism} heroism`, "is-heroism"));
   }
   items.push(makeMetaItem("range", rangeLabel(preview)));
-  items.push(makeMetaItem(damageIconKey(preview), damageLabel(preview.damage), preview.damage?.restoration ? "is-restoration" : ""));
+  items.push(makeMetaItem(damageIconKey(preview), effectLabel(preview), preview.damage?.restoration && !preview.damage?.cleanse ? "is-restoration" : ""));
   const defense = defenseFor(preview, spell);
   items.push(makeMetaItem("dc", defense.kind === "restoration" ? `${defense.label} · ${defense.detail}` : defense.label, "is-defense"));
   items.forEach((entry, index) => {

@@ -1,5 +1,5 @@
 import { lookupRecord } from "./catalog.mjs";
-import { componentLabel, damageLabel } from "./labels.mjs";
+import { componentLabel, damageLabel, damageTypeName } from "./labels.mjs";
 
 /**
  * Concise, original plain-English mechanical summaries for every Crucible Rune,
@@ -46,13 +46,13 @@ export const INFLECTION_DESCRIPTIONS = Object.freeze({
   determine: "Spend +1 Focus to steady the weave and improve casting reliability.",
   eluding: "Spend +1 Focus to weave evasive motion into the cast.",
   extend: "Spend +1 Action and +1 Focus to prolong the spell's lasting effect.",
-  negate: "Inverts the rune's polarity at no extra cost (turning restoration to harm or curses to counter-effects).",
+  negate: "No extra cost. Turns a damaging spell into a harmless cleanse that removes ongoing damage, inverts Life and Soul restoration, and turns Aspect into a touch curse.",
   pull: "Spend +1 Focus to draw affected targets toward the caster or focal point.",
   push: "Spend +1 Focus to drive affected targets away from the caster or focal point.",
   quicken: "Spend +1 Focus to shave 1 Action off the casting time.",
   reach: "Spend +1 Action and +1 Focus to extend the spell's effective range.",
   react: "Spend +2 Focus to unleash the spell as a reactive counter.",
-  reshape: "Spend +1 Focus to alter the spell's area or targeting geometry.",
+  reshape: "Spend +2 Focus to alter the spell's area or targeting geometry.",
   emberGlyphspeak: "Signborn lineage inflection: spend +1 Heroism to cast by glyph and cut Action cost by 2.",
   emberDrakonfire: "Flame lineage inflection (+1 Heroism): marks Flame spells Deadly, lets Toughness scale the cast, and pierces fire resistance.",
   emberAbyss: "Oblivion attunement inflection (0 extra cost): on a critical hit, refunds the spell's Focus cost and grants +2 Focus (once per encounter).",
@@ -93,13 +93,13 @@ const INFLECTION_CLAUSES = Object.freeze({
   determine: "steadied with Determine (+1 Focus)",
   eluding: "paired with Eluding (+1 Focus) for evasive casting",
   extend: "prolonged with Extend (+1 Action, +1 Focus)",
-  negate: "inverted with Negate to reverse the rune's polarity",
+  negate: "inverted with Negate",
   pull: "infused with Pull (+1 Focus) to draw targets inward",
   push: "infused with Push (+1 Focus) to drive targets back",
   quicken: "accelerated with Quicken (−1 Action, +1 Focus)",
   reach: "extended with Reach (+1 Action, +1 Focus) for greater range",
   react: "held with React (+2 Focus) as a reactive cast",
-  reshape: "altered with Reshape (+1 Focus) to adjust its geometry",
+  reshape: "altered with Reshape (+2 Focus) to adjust its geometry",
   emberGlyphspeak: "spoken via Glyphspeak (−2 Action, +1 Heroism)",
   emberDrakonfire: "empowered with Drakonfire (+1 Heroism) for Deadly fire that scales with Toughness and pierces resistance",
   emberAbyss: "attuned to Abyss to refund Focus and gain +2 Focus on a critical hit",
@@ -139,32 +139,47 @@ function dealsDamage(preview) {
 
 /**
  * Gesture helper text for the Compose step, adjusted for the current spell:
- * - Reach doubles the gesture's effective range, so the gesture's own range
- *   figure (its catalog maximum) is shown doubled, matching the Spell Entry card.
- *   Other distances in the text (area sizes, widths) are left alone.
- * - A Ward that deals damage is never described as "protective".
+ * - Reach extends the gesture, so the gesture's own range figure is replaced
+ *   with the spell's effective range. Other distances (area sizes, widths) are left alone.
+ * - Reach also grows Aura, Pulse, and Sense sizes by half.
  */
 export function gestureDescription(id, preview = null, selection = {}) {
   const key = String(id || "").trim();
   let text = GESTURE_DESCRIPTIONS[key] ?? "";
   if (!text) return "";
   const inflectionId = selection.inflection || preview?.inflection?.id || "";
-  const baseRange = Number(lookupRecord("gestures", key)?.range?.maximum) || 0;
-  if (inflectionId === "reach" && baseRange > 0) {
-    // Replace only the standalone "<base> ft" figure, never part of a larger number.
-    const figure = `${baseRange} ft`;
+  if (inflectionId !== "reach") return text;
+  const gesture = lookupRecord("gestures", key);
+  const baseRange = Number(gesture?.range?.maximum) || 0;
+  const replaceFigure = (from, to) => {
+    const figure = `${from} ft`;
     for (let at = text.indexOf(figure); at !== -1; at = text.indexOf(figure, at + 1)) {
       const before = text[at - 1] ?? "";
       const after = text[at + figure.length] ?? "";
       if (/[\d.]/.test(before) || /\w/.test(after)) continue;
-      text = `${text.slice(0, at)}${baseRange * 2} ft (Reach)${text.slice(at + figure.length)}`;
-      break;
+      text = `${text.slice(0, at)}${to} ft with Reach${text.slice(at + figure.length)}`;
+      return true;
     }
+    return false;
+  };
+  if (baseRange > 0) {
+    const effective = preview?.ready && Number.isFinite(Number(preview.range)) && (selection.gesture || key) === key
+      ? Number(preview.range)
+      : null;
+    if (effective && effective !== baseRange) replaceFigure(baseRange, effective);
+    return text;
   }
-  if (key === "ward" && dealsDamage(preview) && (selection.gesture || preview?.gesture?.id || "ward") === "ward") {
-    text = text.replace(/^Protective self-ward guarding against the rune's domain/, "Self-ward that turns the rune's power outward as harm");
-  }
+  const baseSize = { aura: 20, pulse: 10, sense: 30 }[key];
+  if (baseSize) replaceFigure(baseSize, Math.floor(baseSize * 1.5));
   return text;
+}
+
+/**
+ * Assemble a natural, plain-English table summary for a composed spell.
+ */
+function reachSentence(preview, gestureId, inflectionId) {
+  if (inflectionId !== "reach") return "";
+  return " Extended with Reach (+1 Action, +1 Focus).";
 }
 
 /**
@@ -175,38 +190,85 @@ export function describeSpell(preview, selection = {}, known = null) {
   const gestureId = selection.gesture || preview.gesture?.id || "";
   const runeId = selection.rune || preview.rune?.id || "";
   const inflectionId = selection.inflection || preview.inflection?.id || "";
+  const runeLabel = runeId ? componentLabel("rune", runeId, known) : "";
+  const dmg = preview.damage || {};
+  const resource = dmg.resource === "morale" ? "Morale" : "Health";
+  const saveKey = lookupRecord("runes", runeId)?.defense || "";
+  const saveText = DEFENSE_LABEL[saveKey] ? ` against ${DEFENSE_LABEL[saveKey]}` : "";
+  const reachNote = inflectionId === "reach" ? " with Reach" : "";
 
-  let delivery = GESTURE_PHRASES[gestureId] ?? `Casts ${componentLabel("gesture", gestureId, known)}`;
-  // A Ward that deals damage (for example Negate Life Ward) is not protective.
-  if (gestureId === "ward" && dealsDamage(preview)) delivery = "Raises a harmful self-ward";
-  const rangeClause = preview.range ? ` up to ${preview.range} ft` : "";
-
-  const dmg = preview.damage;
-  let effectClause = "";
-  if (dmg?.restoration) {
-    const resource = dmg.resource === "morale" ? "Morale" : "Health";
-    const mode = dmg.resource === "morale" ? "rallying" : "healing";
-    effectClause = dmg.total
-      ? `, restoring ${dmg.total} ${resource} (${mode})`
-      : `, restoring ${resource} (${mode})`;
-  } else if (dmg && Number(dmg.total) > 0) {
-    const resource = dmg.resource === "morale" ? "Morale" : "Health";
-    const saveKey = preview.defense || lookupRecord("runes", runeId)?.defense || "";
-    const saveText = DEFENSE_LABEL[saveKey] ? ` against ${DEFENSE_LABEL[saveKey]}` : "";
-    effectClause = `, dealing ${damageLabel(dmg)} damage to ${resource}${saveText}`;
-  } else if (runeId) {
-    const runeLabel = componentLabel("rune", runeId, known);
-    effectClause = ` infused with ${runeLabel}`;
+  if (preview.legal === false) {
+    const needed = componentLabel("rune", preview.requiresRune, known);
+    return `This combination can't be cast: ${componentLabel("inflection", inflectionId, known)} only works with the ${needed} rune.`;
   }
 
-  let sentence = `${delivery}${rangeClause}${effectClause}.`;
-  if (inflectionId) {
-    const clause = INFLECTION_CLAUSES[inflectionId];
-    if (clause) {
-      sentence += ` ${clause[0].toUpperCase() + clause.slice(1)}.`;
-    } else {
-      sentence += ` Modified by ${componentLabel("inflection", inflectionId, known)}.`;
+  let sentence = "";
+  switch (preview.effect) {
+    case "resistance": {
+      const amount = preview.resistance?.amount ?? dmg.base;
+      sentence = `Raises a protective self-ward, granting +${amount} ${damageTypeName(dmg.type)} resistance for 1 round.`;
+      break;
     }
+    case "aura": {
+      const size = preview.areaSize ?? 20;
+      const tick = preview.auraTick || {};
+      if (tick.restoration) {
+        const mode = dmg.resource === "morale" ? "rallying" : "healing";
+        sentence = `Maintains a ${size} ft aura around the caster${reachNote}, restoring ${tick.amount} ${resource} (${mode}) each turn to allies inside.`;
+      } else if (inflectionId === "negate" && (runeId === "life" || runeId === "soul")) {
+        sentence = `Maintains a ${size} ft aura around the caster${reachNote}, dealing ${tick.amount} ${dmg.type} damage to ${resource}${saveText} each turn to enemies inside.`;
+      } else {
+        sentence = `Maintains a ${size} ft aura around the caster${reachNote}, dealing ${tick.amount} ${dmg.type} damage to ${resource}${saveText} each turn to enemies inside.`;
+      }
+      break;
+    }
+    case "cleanse": {
+      const delivery = GESTURE_PHRASES[gestureId] ?? `Casts ${componentLabel("gesture", gestureId, known)}`;
+      const rangeClause = preview.range ? ` up to ${preview.range} ft` : "";
+      sentence = `${delivery}${rangeClause}, cleansing ongoing ${dmg.type} damage instead of dealing damage. The check is rolled against the lowest removal DC.`;
+      break;
+    }
+    case "curse":
+      sentence = `Lays a touch curse within ${preview.range || 1} ft, lowering the target's ${damageTypeName(dmg.type)} resistance by 2 for 6 rounds on a hit${saveText}.`;
+      break;
+    case "aspect":
+      sentence = `Wraps the caster in an arcane aspect, granting +2 ${damageTypeName(dmg.type)} resistance and +2 ${damageTypeName(dmg.type)} damage for 6 rounds.`;
+      break;
+    case "sense":
+      sentence = `Maintains a ${preview.areaSize ?? 30} ft sensory aura${reachNote} infused with ${runeLabel}. No roll is made.`;
+      break;
+    case "summon": {
+      const delivery = GESTURE_PHRASES[gestureId] ?? "Summons an ally";
+      sentence = `${delivery} within ${preview.range} ft${reachNote} infused with ${runeLabel}.`;
+      break;
+    }
+    default: {
+      let delivery = GESTURE_PHRASES[gestureId] ?? `Casts ${componentLabel("gesture", gestureId, known)}`;
+      if (gestureId === "strike") delivery = preview.weapon?.name && !preview.weapon.unarmed
+        ? `Strikes with ${preview.weapon.name}`
+        : "Strikes with the main-hand weapon";
+      const rangeClause = preview.range ? ` up to ${preview.range} ft` : "";
+      let effectClause = "";
+      if (dmg.restoration) {
+        const mode = dmg.resource === "morale" ? "rallying" : "healing";
+        effectClause = dmg.total ? `, restoring ${dmg.total} ${resource} (${mode})` : `, restoring ${resource} (${mode})`;
+      } else if (preview.effect === "weapon" && !dmg.total) {
+        effectClause = `, dealing the weapon's damage to ${resource}${saveText}`;
+      } else if (Number(dmg.total) > 0) {
+        effectClause = `, dealing ${damageLabel(dmg)} damage to ${resource}${saveText}`;
+      } else if (runeId) {
+        effectClause = ` infused with ${runeLabel}`;
+      }
+      sentence = `${delivery}${rangeClause}${effectClause}.`;
+    }
+  }
+
+  if (inflectionId && inflectionId !== "reach") {
+    const clause = INFLECTION_CLAUSES[inflectionId];
+    if (clause) sentence += ` ${clause[0].toUpperCase() + clause.slice(1)}.`;
+    else sentence += ` Modified by ${componentLabel("inflection", inflectionId, known)}.`;
+  } else if (inflectionId === "reach" && !sentence.includes("with Reach")) {
+    sentence += reachSentence(preview, gestureId, inflectionId);
   }
   return sentence;
 }

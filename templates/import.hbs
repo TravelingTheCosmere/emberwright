@@ -9,5 +9,11 @@
   <div><dt>{{localize "EMBERWRIGHT.Import.Book"}}</dt><dd>{{bookName}}</dd></div>
   <div><dt>{{localize "EMBERWRIGHT.Import.Count"}}</dt><dd>{{spellCount}}</dd></div>
 </dl>
+{{#if hasWarnings}}
+<p class="emberwright-import-warning">{{localize "EMBERWRIGHT.Import.WarningIntro"}}</p>
+<ul class="emberwright-import-warnings">
+  {{#each warnings}}<li><strong>{{this.name}}</strong>: {{this.problem}}</li>{{/each}}
+</ul>
+{{/if}}
 {{/if}}
 </div>
