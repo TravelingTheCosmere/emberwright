@@ -41,4 +41,13 @@ export {
   readActorSpellbook,
   serializeSpellbookFile
 } from "./spellbook.mjs";
+export {
+  DEFENSE_NAMES,
+  DEFENSE_PRESETS,
+  characterLevel,
+  defensePresetDc,
+  defensePresets,
+  outcomeOdds,
+  targetedDefense
+} from "./defense.mjs";
 export { componentLabel, costSummary, damageLabel, spellPartsLabel } from "./labels.mjs";

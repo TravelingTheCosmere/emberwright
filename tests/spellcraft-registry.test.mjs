@@ -109,9 +109,7 @@ const app = readFileSync(new URL("../web/app.mjs", import.meta.url), "utf8");
 const css = readFileSync(new URL("../web/styles.css", import.meta.url), "utf8");
 
 test("blank Target DC shows an em dash instead of the defense type", () => {
-  assert.equal(/preview\.defense/.test(app), false);
-  assert.match(app, /els\.previewDc\.textContent = preview\.dc != null \? String\(preview\.dc\) : "\u2014";/);
-  assert.match(app, /`DC \$\{preview\.dc \?\? "\u2014"\}`/);
+  assert.match(app, /els\.previewDc\.textContent = defense\.usesDefense && preview\.dc != null \? String\(preview\.dc\) : "\u2014";/);
 });
 
 test("the None inflection chip only appears when the character knows an inflection", () => {

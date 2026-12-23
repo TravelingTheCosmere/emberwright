@@ -967,3 +967,106 @@ button, .btn, .choice, .text-link, .spell-tools button, select,
 input[type="text"], input[type="number"], input[type="search"] {
   min-height: 44px;
 }
+
+/* Target defense presets: hairline ledger buttons, level-scaled DCs */
+.defense-step {
+  padding-top: var(--s4);
+  border-top: 1px solid var(--g3);
+}
+.defense-note {
+  margin: 0 0 var(--s3);
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.preset-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.preset {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  gap: var(--s2);
+  background: var(--g1);
+  border: 1px solid var(--g3);
+  border-radius: 4px;
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.preset:hover {
+  border-color: var(--g4);
+  color: var(--ink-1);
+  background: var(--g2);
+}
+.preset-dc {
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--brass);
+}
+.preset[aria-checked="true"] {
+  background: var(--brass-faint);
+  border-color: var(--brass);
+  border-left-width: 3px;
+  color: var(--ink-1);
+}
+.preset[aria-checked="true"] .preset-dc {
+  color: var(--heroism);
+}
+.custom-dc {
+  margin-top: var(--s3);
+}
+.custom-dc input {
+  max-width: 14rem;
+  min-height: 44px;
+}
+
+/* Outcome odds under the Spell Entry figures */
+.odds-panel {
+  margin-top: var(--s4);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--brass-faint);
+}
+.odds-heading {
+  margin: 0 0 var(--s2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.odds-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s2);
+  margin: 0;
+}
+.odds-cell {
+  min-width: 0;
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--g3);
+}
+.odds-cell dt {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+.odds-cell dd {
+  margin: 2px 0 0;
+  font-family: var(--display);
+  font-size: 20px;
+  color: var(--ink-1);
+}
+.meta-item.is-defense {
+  color: var(--brass);
+}
+@media (max-width: 480px) {
+  .odds-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .preset {
+    flex: 1 1 auto;
+  }
+}

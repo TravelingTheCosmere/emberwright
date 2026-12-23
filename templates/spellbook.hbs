@@ -18,7 +18,7 @@
         {{#if this.runeIcon}}<span class="emberwright-rune-seal" aria-hidden="true">{{{this.runeIcon}}}</span>{{/if}}
         <div class="emberwright-spell-copy">
           <strong>{{this.name}}</strong>
-          <span class="emberwright-spell-stats">{{this.cost}} · {{this.range}} · {{this.damage}}</span>
+          <span class="emberwright-spell-stats">{{this.cost}} · {{this.range}} · {{this.damage}}{{#if this.defense}} · {{this.defense}}{{/if}}</span>
           {{#if this.summary}}<p class="emberwright-spell-summary">{{this.summary}}</p>{{/if}}
         </div>
       </div>

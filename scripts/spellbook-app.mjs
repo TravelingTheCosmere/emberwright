@@ -1,7 +1,13 @@
-import { castComposedSpell, costSummary, damageLabel, describeSpell, iconSvgMarkup, previewSpell, readActorSpellbook } from "../packages/engine/index.mjs";
+import { castComposedSpell, costSummary, damageLabel, describeSpell, iconSvgMarkup, previewSpell, readActorSpellbook, targetedDefense } from "../packages/engine/index.mjs";
 import { MODULE_ID, TEMPLATE_ROOT } from "./const.mjs";
 import { exportActorSpellbook, pickAndImportSpellbook } from "./io.mjs";
 import { userCanManage } from "./permissions.mjs";
+
+function defenseText(preview, spell) {
+  const defense = targetedDefense(preview, spell);
+  if (defense.kind === "restoration") return `${defense.label} · ${defense.detail}`;
+  return defense.label;
+}
 
 export async function castSavedSpell({ actorId, spellId } = {}) {
   const actor = game.actors.get(actorId) ?? canvas.tokens?.controlled?.[0]?.actor ?? game.user?.character;
@@ -64,6 +70,7 @@ function createSpellbookAppClass() {
             cost: preview.ready ? costSummary(preview.cost) : `${preview.cost?.action ?? ""} action · ${preview.cost?.focus ?? ""} focus`,
             range: rangeText,
             damage: preview.damage ? damageLabel(preview.damage) : "",
+            defense: preview.ready ? defenseText(preview, spell) : "",
             summary: preview.ready ? describeSpell(preview, spell) : ""
           };
         }),

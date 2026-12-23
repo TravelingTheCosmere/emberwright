@@ -148,10 +148,15 @@
             <p id="inflection-empty" class="empty-copy" hidden>This character knows no inflections. You can still compose without one</p>
           </fieldset>
 
-          <div class="field dc-field">
-            <label for="target-dc">Target DC, optional</label>
-            <input id="target-dc" type="number" inputmode="numeric" min="0" step="1" placeholder="From the target">
-          </div>
+          <fieldset class="step defense-step" id="defense-step">
+            <legend><span class="step-index">IV</span> Target defense <span class="optional">optional</span></legend>
+            <p id="defense-target-note" class="defense-note">Generic foe defenses scaled to this character's level</p>
+            <div id="defense-presets" class="preset-list" role="radiogroup" aria-label="Target defense presets"></div>
+            <div class="field custom-dc" id="custom-dc-wrap">
+              <label for="target-dc">Custom DC</label>
+              <input id="target-dc" type="number" inputmode="numeric" min="0" step="1" placeholder="Any number">
+            </div>
+          </fieldset>
         </section>
 
         <aside id="spell-card" class="spell-card" aria-labelledby="spell-card-heading">
@@ -186,10 +191,19 @@
               <dd id="preview-damage">—</dd>
             </div>
             <div class="ledger-cell">
-              <dt><span class="stat-icon" data-stat-icon="dc" aria-hidden="true"></span>Target DC</dt>
+              <dt><span class="stat-icon" data-stat-icon="dc" aria-hidden="true"></span>Defense</dt>
+              <dd id="preview-defense">—</dd>
+            </div>
+            <div class="ledger-cell" id="preview-dc-cell">
+              <dt><span class="stat-icon" data-stat-icon="dc" aria-hidden="true"></span><span id="preview-dc-label">Target DC</span></dt>
               <dd id="preview-dc">—</dd>
             </div>
           </dl>
+
+          <div id="odds-panel" class="odds-panel" hidden>
+            <p id="odds-heading" class="odds-heading"></p>
+            <dl id="odds-list" class="odds-list"></dl>
+          </div>
 
           <p id="preview-summary" class="card-summary" hidden></p>
 
@@ -233,7 +247,7 @@
 
   <footer class="site-footer">
     <p>Emberwright is published by <a href="https://greywolfgames.net">Greywolf Games</a>. Character data stays in this browser.</p>
-    <p id="app-version" class="version">Beta 0.2.3</p>
+    <p id="app-version" class="version">Beta 0.3.0</p>
   </footer>
   <script type="module" src="./app.mjs"></script>
 </body>

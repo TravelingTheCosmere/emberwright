@@ -1,5 +1,7 @@
 import {
   characterKey,
+  characterLevel,
+  defensePresets,
   componentDescription,
   componentLabel,
   costSummary,
@@ -9,10 +11,12 @@ import {
   emptySpellbook,
   exportSpellbookFile,
   knownComponents,
+  outcomeOdds,
   parseCharacter,
   previewSpell,
   serializeSpellbookFile,
-  spellPartsLabel
+  spellPartsLabel,
+  targetedDefense
 } from "../packages/engine/index.mjs";
 
 const STORAGE_INDEX = "emberwright.characters";
@@ -50,6 +54,7 @@ const state = {
   compareIds: [],
   spellbook: emptySpellbook(),
   targetDc: "",
+  targetPreset: "",
   spellName: "",
   autoName: "",
   nameEdited: false,
@@ -91,6 +96,15 @@ const els = {
   previewHeroismCell: document.getElementById("preview-heroism-cell"),
   previewHeroism: document.getElementById("preview-heroism"),
   previewDc: document.getElementById("preview-dc"),
+  previewDcCell: document.getElementById("preview-dc-cell"),
+  previewDcLabel: document.getElementById("preview-dc-label"),
+  previewDefense: document.getElementById("preview-defense"),
+  defensePresets: document.getElementById("defense-presets"),
+  defenseNote: document.getElementById("defense-target-note"),
+  defenseStep: document.getElementById("defense-step"),
+  oddsPanel: document.getElementById("odds-panel"),
+  oddsHeading: document.getElementById("odds-heading"),
+  oddsList: document.getElementById("odds-list"),
   previewName: document.getElementById("spell-card-heading"),
   previewParts: document.getElementById("preview-parts"),
   spellName: document.getElementById("spell-name"),
@@ -148,7 +162,8 @@ function persist() {
     selection: state.selection,
     compareIds: state.compareIds,
     spellbook: state.spellbook,
-    targetDc: state.targetDc
+    targetDc: state.targetDc,
+    targetPreset: state.targetPreset
   }));
   const index = readIndex().filter((entry) => entry.key !== key);
   index.unshift({ key, name: state.character.name, source: state.character.source });
@@ -171,6 +186,8 @@ function applyCharacter(character, saved = {}) {
   state.compareIds = Array.isArray(saved.compareIds) ? saved.compareIds : [];
   state.spellbook = saved.spellbook ?? emptySpellbook();
   state.targetDc = saved.targetDc ?? "";
+  // Older saves stored only a typed DC; treat that as a custom value.
+  state.targetPreset = saved.targetPreset ?? (state.targetDc !== "" ? "custom" : "");
   // A newly loaded or switched character starts from its own default name:
   // drop any name typed for the previous character and clear the input itself.
   state.spellName = "";
@@ -195,16 +212,119 @@ async function loadFile(file) {
   }
 }
 
+function activeLevel() {
+  return characterLevel(state.character);
+}
+
+/** The DC currently chosen: a level-scaled preset, a custom number, or none. */
+function activeTargetDc() {
+  const preset = state.targetPreset;
+  if (preset === "low" || preset === "moderate" || preset === "high") {
+    return defensePresets(activeLevel()).find((entry) => entry.id === preset)?.dc ?? null;
+  }
+  if (preset === "custom" && state.targetDc !== "") {
+    const value = Number(state.targetDc);
+    return Number.isFinite(value) ? value : null;
+  }
+  return null;
+}
+
+function activeTargetLabel() {
+  const preset = defensePresets(activeLevel()).find((entry) => entry.id === state.targetPreset);
+  return preset ? preset.label : "Custom";
+}
+
 function currentPreview() {
-  const target = state.targetDc === "" ? null : { dc: Number(state.targetDc) };
-  return previewSpell(state.character, state.selection, { target });
+  const dc = activeTargetDc();
+  return previewSpell(state.character, state.selection, { target: dc == null ? null : { dc } });
 }
 
 function previewFor(selection) {
-  return previewSpell(state.character, selection, {
-    target: state.targetDc === "" ? null : { dc: Number(state.targetDc) }
-  });
+  const dc = activeTargetDc();
+  return previewSpell(state.character, selection, { target: dc == null ? null : { dc } });
 }
+
+function defenseFor(preview, selection) {
+  return targetedDefense(preview, selection);
+}
+
+function renderDefensePresets() {
+  const host = els.defensePresets;
+  if (!host) return;
+  const level = activeLevel();
+  host.replaceChildren();
+  const options = [...defensePresets(level), { id: "custom", label: "Custom", dc: null }, { id: "", label: "None", dc: null }];
+  for (const option of options) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "preset";
+    button.setAttribute("role", "radio");
+    const active = state.targetPreset === option.id;
+    button.setAttribute("aria-checked", active ? "true" : "false");
+    button.setAttribute("data-preset", option.id || "none");
+    const name = document.createElement("span");
+    name.className = "preset-name";
+    name.textContent = option.label;
+    button.append(name);
+    if (option.dc != null) {
+      const dc = document.createElement("span");
+      dc.className = "preset-dc";
+      dc.textContent = String(option.dc);
+      button.append(dc);
+    }
+    button.addEventListener("click", () => {
+      state.targetPreset = state.targetPreset === option.id ? "" : option.id;
+      if (option.id === "custom") queueMicrotask(() => els.targetDc.focus());
+      persist();
+      render();
+    });
+    host.append(button);
+  }
+  if (els.defenseNote) {
+    els.defenseNote.textContent = `Generic foe defenses scaled to this character (level ${level})`;
+  }
+}
+
+function formatPct(value) {
+  return `${Number.isInteger(value) ? value : value.toFixed(1)}%`;
+}
+
+function renderOdds(preview, defense) {
+  const panel = els.oddsPanel;
+  if (!panel) return;
+  const dc = preview.ready && defense.usesDefense ? activeTargetDc() : null;
+  const odds = dc == null ? null : outcomeOdds({ bonus: preview.attackBonus ?? 0, dc, defense: defense.id });
+  if (!odds) {
+    panel.hidden = true;
+    els.oddsList.replaceChildren();
+    els.oddsHeading.textContent = "";
+    return;
+  }
+  panel.hidden = false;
+  const bonus = Number(preview.attackBonus) || 0;
+  if (defense.kind === "restoration") {
+    els.oddsHeading.textContent = `${defense.detail} ${dc} · 3d8 + ${bonus} to restore`;
+  } else {
+    els.oddsHeading.textContent = `${activeTargetLabel()} defense ${dc} ${defense.label} · 3d8 + ${bonus}`;
+  }
+  const rows = defense.kind === "restoration"
+    ? [["Critical", odds.criticalHit], ["Restores", odds.hit], ["Falls short", odds.miss], ["Critical miss", odds.criticalMiss]]
+    : odds.physical
+      ? [["Critical hit", odds.criticalHit], ["Hit", odds.hit], ["Graze", odds.graze], ["Critical miss", odds.criticalMiss]]
+      : [["Critical hit", odds.criticalHit], ["Hit", odds.hit], ["Miss", odds.miss], ["Critical miss", odds.criticalMiss]];
+  els.oddsList.replaceChildren();
+  for (const [label, value] of rows) {
+    const cell = document.createElement("div");
+    cell.className = "odds-cell";
+    const dt = document.createElement("dt");
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    dd.textContent = formatPct(value);
+    cell.append(dt, dd);
+    els.oddsList.append(cell);
+  }
+}
+
 
 function choiceButton(label, id, kind, active) {
   const button = document.createElement("button");
@@ -351,6 +471,9 @@ function renderPreview() {
     els.previewHeroismCell.hidden = true;
     els.previewHeroism.textContent = "—";
     els.previewDc.textContent = "—";
+    if (els.previewDefense) els.previewDefense.textContent = "—";
+    if (els.previewDcCell) els.previewDcCell.hidden = false;
+    renderOdds({ ready: false }, { usesDefense: false });
     els.previewName.textContent = "Choose a rune and a gesture";
     els.previewParts.textContent = "The spell entry fills in as you choose from this character";
     if (els.previewSummary) {
@@ -369,7 +492,16 @@ function renderPreview() {
   const heroism = Number(preview.cost.heroism) || 0;
   els.previewHeroismCell.hidden = heroism <= 0;
   els.previewHeroism.textContent = heroism > 0 ? String(heroism) : "—";
-  els.previewDc.textContent = preview.dc != null ? String(preview.dc) : "—";
+  const defense = defenseFor(preview, state.selection);
+  if (els.previewDefense) {
+    els.previewDefense.textContent = defense.kind === "restoration" && defense.label === "Ally"
+      ? `Ally · ${defense.detail}`
+      : defense.kind === "restoration" ? `Self · ${defense.detail}` : defense.label;
+  }
+  if (els.previewDcCell) els.previewDcCell.hidden = !defense.usesDefense;
+  if (els.previewDcLabel) els.previewDcLabel.textContent = defense.kind === "restoration" ? "Threshold" : "Target DC";
+  els.previewDc.textContent = defense.usesDefense && preview.dc != null ? String(preview.dc) : "—";
+  renderOdds(preview, defense);
   syncSpellName();
   els.previewName.textContent = state.spellName || preview.name;
   els.previewParts.textContent = spellPartsLabel(state.selection, state.known);
@@ -435,7 +567,9 @@ function renderCompare() {
     stats.append(makeCompareRow("range", `Range ${rangeLabel(preview)}`));
     const dmgText = `${preview.damage?.restoration ? "" : "Damage "}${damageLabel(preview.damage)}`;
     stats.append(makeCompareRow(damageIconKey(preview), dmgText));
-    stats.append(makeCompareRow("dc", `DC ${preview.dc ?? "—"}`));
+    const defense = defenseFor(preview, spell);
+    const dcText = defense.usesDefense && preview.dc != null ? ` · DC ${preview.dc}` : "";
+    stats.append(makeCompareRow("dc", `${defense.kind === "restoration" ? `${defense.label} · ${defense.detail}` : defense.label}${dcText}`));
 
     const desc = describeSpell(preview, spell, state.known);
     if (desc) {
@@ -476,7 +610,7 @@ function makeMetaItem(iconKey, text, extraClass = "") {
   return item;
 }
 
-function renderSpellMeta(metaEl, preview, fallback) {
+function renderSpellMeta(metaEl, preview, fallback, spell = {}) {
   metaEl.replaceChildren();
   if (!preview.ready) {
     metaEl.textContent = fallback;
@@ -491,6 +625,8 @@ function renderSpellMeta(metaEl, preview, fallback) {
   }
   items.push(makeMetaItem("range", rangeLabel(preview)));
   items.push(makeMetaItem(damageIconKey(preview), damageLabel(preview.damage), preview.damage?.restoration ? "is-restoration" : ""));
+  const defense = defenseFor(preview, spell);
+  items.push(makeMetaItem("dc", defense.kind === "restoration" ? `${defense.label} · ${defense.detail}` : defense.label, "is-defense"));
   items.forEach((entry, index) => {
     if (index > 0) {
       const sep = document.createElement("span");
@@ -550,7 +686,7 @@ function renderSpellbook() {
       title.textContent = spell.name;
       const meta = document.createElement("p");
       meta.className = "spell-meta";
-      renderSpellMeta(meta, preview, spell.id);
+      renderSpellMeta(meta, preview, spell.id, spell);
       body.append(title, meta);
       const desc = describeSpell(preview, spell, state.known);
       if (desc) {
@@ -658,6 +794,7 @@ function render() {
   renderChoices(els.gestures, known.gestures, "gesture", els.gestureEmpty, els.gestureDesc);
   renderChoices(els.inflections, known.inflections, "inflection", els.inflectionEmpty, els.inflectionDesc);
   els.targetDc.value = state.targetDc;
+  renderDefensePresets();
   renderPreview();
   renderSpellbook();
   renderCompare();
@@ -697,8 +834,11 @@ els.dropzone.addEventListener("drop", (event) => {
 });
 els.targetDc.addEventListener("input", () => {
   state.targetDc = els.targetDc.value;
+  state.targetPreset = els.targetDc.value === "" ? "" : "custom";
   persist();
+  renderDefensePresets();
   renderPreview();
+  renderSpellbook();
   renderCompare();
 });
 els.spellName.addEventListener("input", () => {
