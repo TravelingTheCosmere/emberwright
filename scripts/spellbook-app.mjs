@@ -9,14 +9,26 @@ function defenseText(preview, spell) {
   return defense.label;
 }
 
-export async function castSavedSpell({ actorId, spellId } = {}) {
-  const actor = game.actors.get(actorId) ?? canvas.tokens?.controlled?.[0]?.actor ?? game.user?.character;
+export async function castSavedSpell(actorOrOptions = {}, maybeSpellId) {
+  let actor = null;
+  let spellId = maybeSpellId;
+
+  if (actorOrOptions && typeof actorOrOptions === "object" && !("spellId" in actorOrOptions)) {
+    actor = actorOrOptions;
+  } else if (typeof actorOrOptions === "string") {
+    actor = globalThis.game?.actors?.get?.(actorOrOptions) ?? null;
+  } else if (actorOrOptions && typeof actorOrOptions === "object") {
+    actor = globalThis.game?.actors?.get?.(actorOrOptions.actorId) ?? null;
+    if (spellId === undefined) spellId = actorOrOptions.spellId;
+  }
+
+  actor = actor ?? globalThis.canvas?.tokens?.controlled?.[0]?.actor ?? globalThis.game?.user?.character ?? null;
   if (!actor) {
-    ui.notifications.warn(game.i18n.localize("EMBERWRIGHT.NoActor"));
+    globalThis.ui?.notifications?.warn?.(globalThis.game?.i18n?.localize?.("EMBERWRIGHT.NoActor") ?? "Select a hero before casting.");
     return false;
   }
   if (!userCanManage(actor)) {
-    ui.notifications.warn(game.i18n.localize("EMBERWRIGHT.NoPermission"));
+    globalThis.ui?.notifications?.warn?.(globalThis.game?.i18n?.localize?.("EMBERWRIGHT.NoPermission") ?? "Only the actor owner or a GM can use this spellbook.");
     return false;
   }
   return castComposedSpell(actor, { id: spellId }, { dialog: true });
