@@ -1,0 +1,27 @@
+{
+  "EMBERWRIGHT": {
+    "Spellbook": {
+      "Title": "Spellbook",
+      "Cast": "Cast",
+      "Empty": "This actor has no saved Emberwright spells yet. Import an .emberwright.json file to fill the book.",
+      "DragHint": "Drag a saved spell onto the macro bar to cast it later."
+    },
+    "Import": {
+      "Title": "Import Emberwright Spellbook",
+      "Button": "Import Spellbook",
+      "Confirm": "Write this spellbook onto the matching actor?",
+      "Actor": "Actor",
+      "Match": "Matched by",
+      "Book": "Spellbook",
+      "Count": "Spells",
+      "Unmatched": "No actor matched this spellbook by id or name.",
+      "Done": "Spellbook imported."
+    },
+    "Export": {
+      "Button": "Export Spellbook"
+    },
+    "NoActor": "Select a hero before casting.",
+    "NoPermission": "Only the actor owner or a GM can use this spellbook.",
+    "NoCast": "Spellcasting is not available."
+  }
+}

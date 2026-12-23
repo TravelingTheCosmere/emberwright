@@ -1,0 +1,11 @@
+{{#if unmatched}}
+<p>{{localize "EMBERWRIGHT.Import.Unmatched"}}</p>
+{{else}}
+<p>{{localize "EMBERWRIGHT.Import.Confirm"}}</p>
+<dl>
+  <div><dt>{{localize "EMBERWRIGHT.Import.Actor"}}</dt><dd>{{actorName}} ({{actorId}})</dd></div>
+  <div><dt>{{localize "EMBERWRIGHT.Import.Match"}}</dt><dd>{{reason}}</dd></div>
+  <div><dt>{{localize "EMBERWRIGHT.Import.Book"}}</dt><dd>{{bookName}}</dd></div>
+  <div><dt>{{localize "EMBERWRIGHT.Import.Count"}}</dt><dd>{{spellCount}}</dd></div>
+</dl>
+{{/if}}

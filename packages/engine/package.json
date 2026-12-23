@@ -1,0 +1,12 @@
+{
+  "name": "@emberwright/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared Emberwright spellcraft engine for the web planner and Foundry module",
+  "author": "Greywolf Games",
+  "license": "MIT",
+  "exports": {
+    ".": "./index.mjs"
+  }
+}
