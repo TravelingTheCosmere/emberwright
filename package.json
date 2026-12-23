@@ -1,6 +1,6 @@
 {
   "name": "emberwright",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "Emberwright spell and rune planner for Ember and Crucible",

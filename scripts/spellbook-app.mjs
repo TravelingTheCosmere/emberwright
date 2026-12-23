@@ -21,7 +21,7 @@ function createSpellbookAppClass() {
 
   return class SpellbookApp extends HandlebarsApplicationMixin(ApplicationV2) {
     static DEFAULT_OPTIONS = {
-      id: "emberwright-spellbook",
+      id: "emberwright-spellbook-{id}",
       classes: ["emberwright-spellbook"],
       tag: "section",
       window: { title: "EMBERWRIGHT.Spellbook.Title", icon: "fa-solid fa-book", resizable: true },

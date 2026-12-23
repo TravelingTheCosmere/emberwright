@@ -10,6 +10,8 @@
 }
 
 .emberwright-spellbook .window-content {
+  display: flex;
+  flex-direction: column;
   background: var(--ew-plate);
   color: var(--ew-ink);
   padding: 12px;
@@ -72,3 +74,12 @@
 }
 .emberwright-spellbook button:focus-visible { outline: 2px solid var(--ew-ember); outline-offset: 2px; }
 .emberwright-hint { margin: 12px 0 0; }
+
+/* The template part renders one root element; let it fill and scroll inside the window. */
+.emberwright-spellbook .emberwright-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.emberwright-import p:first-child { margin-top: 0; }

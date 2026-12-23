@@ -1,24 +1,26 @@
-<header class="emberwright-head">
-  <h2>{{bookName}}</h2>
-  <p class="emberwright-actor">{{actorName}}</p>
-</header>
-{{#if empty}}
-<p class="emberwright-empty">{{localize "EMBERWRIGHT.Spellbook.Empty"}}</p>
-{{else}}
-<ul class="emberwright-spells">
-  {{#each spells}}
-  <li data-spell-drag="{{this.id}}" data-spell-name="{{this.name}}">
-    <div>
-      <strong>{{this.name}}</strong>
-      <span>{{this.action}} AP · {{this.focus}} Focus · {{this.range}} · {{this.damage}}</span>
-    </div>
-    <button type="button" data-action="cast" data-id="{{this.id}}" {{#unless ../canManage}}disabled{{/unless}}>{{localize "EMBERWRIGHT.Spellbook.Cast"}}</button>
-  </li>
-  {{/each}}
-</ul>
-{{/if}}
-<div class="emberwright-actions">
-  <button type="button" data-action="importBook" {{#unless canManage}}disabled{{/unless}}>{{localize "EMBERWRIGHT.Import.Button"}}</button>
-  <button type="button" data-action="exportBook" {{#unless canManage}}disabled{{/unless}}>{{localize "EMBERWRIGHT.Export.Button"}}</button>
+<div class="emberwright-body">
+  <header class="emberwright-head">
+    <h2>{{bookName}}</h2>
+    <p class="emberwright-actor">{{actorName}}</p>
+  </header>
+  {{#if empty}}
+  <p class="emberwright-empty">{{localize "EMBERWRIGHT.Spellbook.Empty"}}</p>
+  {{else}}
+  <ul class="emberwright-spells">
+    {{#each spells}}
+    <li data-spell-drag="{{this.id}}" data-spell-name="{{this.name}}">
+      <div>
+        <strong>{{this.name}}</strong>
+        <span>{{this.action}} AP · {{this.focus}} Focus · {{this.range}} · {{this.damage}}</span>
+      </div>
+      <button type="button" data-action="cast" data-id="{{this.id}}" {{#unless ../canManage}}disabled{{/unless}}>{{localize "EMBERWRIGHT.Spellbook.Cast"}}</button>
+    </li>
+    {{/each}}
+  </ul>
+  {{/if}}
+  <div class="emberwright-actions">
+    <button type="button" data-action="importBook" {{#unless canManage}}disabled{{/unless}}>{{localize "EMBERWRIGHT.Import.Button"}}</button>
+    <button type="button" data-action="exportBook" {{#unless canManage}}disabled{{/unless}}>{{localize "EMBERWRIGHT.Export.Button"}}</button>
+  </div>
+  <p class="emberwright-hint">{{localize "EMBERWRIGHT.Spellbook.DragHint"}}</p>
 </div>
-<p class="emberwright-hint">{{localize "EMBERWRIGHT.Spellbook.DragHint"}}</p>
