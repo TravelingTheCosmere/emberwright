@@ -207,3 +207,168 @@
   color: var(--color-text-emphatic, inherit);
   font-style: italic;
 }
+
+/* Native Crucible integrations — use Crucible's own theme variables only */
+.ew-cast-strip {
+  border-top: 1px solid var(--color-frame, rgba(160, 145, 125, 0.35));
+  border-bottom: 1px solid var(--color-frame, rgba(160, 145, 125, 0.35));
+  padding: 6px 0 7px;
+  margin: 4px 0 6px;
+}
+
+.ew-cast-strip-heading {
+  font-size: 0.875rem;
+  margin: 0 0 5px;
+}
+
+.ew-cast-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ew-cast-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px 0 5px;
+  background: var(--color-frame-bg-75, rgba(20, 18, 16, 0.75));
+  border: 1px solid var(--color-frame, rgba(160, 145, 125, 0.45));
+  border-radius: 4px;
+  font-family: var(--font-h1, inherit);
+  font-size: 0.8125rem;
+  line-height: 1;
+  color: var(--color-text, inherit);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ew-cast-chip:hover {
+  background: var(--color-frame-bg, rgba(20, 18, 16, 0.9));
+}
+
+.ew-cast-chip.is-active {
+  border-color: var(--color-h1, rgba(205, 185, 155, 0.75));
+  background: var(--color-frame-bg, rgba(20, 18, 16, 0.95));
+}
+
+.ew-cast-chip-icon {
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+  display: block;
+  border: none;
+  flex: none;
+}
+
+.ew-cast-readout {
+  border: 1px solid var(--color-frame, rgba(160, 145, 125, 0.4));
+  border-radius: 4px;
+  background: var(--color-frame-bg-50, rgba(20, 18, 16, 0.5));
+  padding: 6px 10px 7px;
+  margin: 4px 0 6px;
+}
+
+.ew-cast-readout-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0;
+}
+
+.ew-cast-readout-cell {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ew-cast-readout-cell + .ew-cast-readout-cell {
+  border-left: 1px solid var(--color-frame, rgba(160, 145, 125, 0.35));
+  padding-left: 10px;
+  margin-left: 10px;
+}
+
+.ew-cast-readout-k {
+  font-family: var(--font-h1, inherit);
+  font-size: 0.6875rem;
+  font-variant: small-caps;
+  letter-spacing: 0.03em;
+  color: var(--color-h1, inherit);
+}
+
+.ew-cast-readout-v {
+  font-size: 0.8125rem;
+  color: var(--color-text, inherit);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ew-cast-readout-sub {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px solid var(--color-frame, rgba(160, 145, 125, 0.35));
+  font-family: var(--font-sans, inherit);
+  font-size: 0.6875rem;
+  color: var(--color-tertiary, var(--color-secondary, inherit));
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ew-cast-readout-sub.is-warning {
+  color: var(--color-text-emphatic, inherit);
+  font-style: italic;
+}
+
+/* Hero Sheet Spellbook section */
+.ew-sheet-spellbook .ew-sheet-spell.is-uncastable {
+  opacity: 0.72;
+}
+
+.ew-sheet-spellbook .controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ew-sheet-cast {
+  height: 24px;
+  padding: 0 10px;
+  background: var(--color-frame-bg-75, rgba(20, 18, 16, 0.75));
+  border: 1px solid var(--color-frame, rgba(160, 145, 125, 0.45));
+  border-radius: 3px;
+  color: var(--color-secondary, var(--color-text, inherit));
+  font-family: var(--font-body, inherit);
+  font-size: 0.8125rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ew-sheet-cast:hover:not(:disabled) {
+  background: var(--color-frame-bg, rgba(20, 18, 16, 0.92));
+  color: var(--color-text, inherit);
+}
+
+.ew-sheet-cast:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ew-sheet-grip {
+  color: var(--color-tertiary, var(--color-secondary, inherit));
+  opacity: 0.7;
+  cursor: grab;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+}
+
+.ew-sheet-spell:active .ew-sheet-grip {
+  cursor: grabbing;
+}
