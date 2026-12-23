@@ -189,7 +189,9 @@ function moveChoice(event, kind) {
 function renderChoices(host, entries, kind, emptyEl) {
   host.replaceChildren();
   emptyEl.hidden = entries.length > 0;
-  const options = kind === "inflection" ? [{ id: "", name: "None" }, ...entries] : entries;
+  // Offer "None" only when the character knows at least one inflection;
+  // otherwise the empty-state message stands alone.
+  const options = kind === "inflection" && entries.length > 0 ? [{ id: "", name: "None" }, ...entries] : entries;
   const hasActive = options.some((entry) => state.selection[kind] === entry.id);
   options.forEach((entry, index) => {
     const active = hasActive ? state.selection[kind] === entry.id : index === 0 && kind === "inflection";
@@ -218,7 +220,7 @@ function renderPreview() {
   els.previewFocus.textContent = String(preview.cost.focus);
   els.previewRange.textContent = rangeLabel(preview);
   els.previewDamage.textContent = `${preview.damage.total} ${preview.damage.type}`.trim();
-  els.previewDc.textContent = preview.dc != null ? String(preview.dc) : (preview.defense || "—");
+  els.previewDc.textContent = preview.dc != null ? String(preview.dc) : "—";
   syncSpellName();
   els.previewName.textContent = state.spellName || preview.name;
   els.previewParts.textContent = [state.selection.rune, state.selection.gesture, state.selection.inflection || "no inflection"]
@@ -259,7 +261,7 @@ function renderCompare() {
     const rest = document.createElement("p");
     rest.textContent = `Range ${rangeLabel(preview)} · Damage ${preview.damage ? `${preview.damage.total} ${preview.damage.type}` : "—"}`;
     const dc = document.createElement("p");
-    dc.textContent = `DC ${preview.dc ?? preview.defense ?? "—"}`;
+    dc.textContent = `DC ${preview.dc ?? "—"}`;
     card.append(title, cost, rest, dc);
     els.compareBoard.append(card);
   }

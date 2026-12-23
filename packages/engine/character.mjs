@@ -1,3 +1,5 @@
+import { spellcraftKind } from "./catalog.mjs";
+
 function asObject(raw) {
   if (typeof raw === "string") {
     const trimmed = raw.trim();
@@ -21,8 +23,11 @@ function collectSpellcraft(items) {
     if (!mark) continue;
     const keywords = item.system?.keywords ?? [];
     const keywordText = Array.isArray(keywords) ? keywords.join(" ") : String(keywords);
-    if (/gesture/i.test(item.name) || /gesture/i.test(keywordText)) gestures.push(mark);
-    else if (/inflection/i.test(item.name) || /inflection/i.test(keywordText)) inflections.push(mark);
+    // Classify by the spellcraft ID registry, not by "gesture"/"inflection" in
+    // the item name: Ember lineage talents grant inflections under other names.
+    const kind = spellcraftKind(mark, String(item.name ?? "") + " " + keywordText);
+    if (kind === "gesture") gestures.push(mark);
+    else if (kind === "inflection") inflections.push(mark);
     else runes.push(mark);
   }
   return {
