@@ -1,4 +1,4 @@
-import { castComposedSpell, previewSpell, readActorSpellbook } from "../packages/engine/index.mjs";
+import { castComposedSpell, costSummary, damageLabel, previewSpell, readActorSpellbook } from "../packages/engine/index.mjs";
 import { MODULE_ID, TEMPLATE_ROOT } from "./const.mjs";
 import { exportActorSpellbook, pickAndImportSpellbook } from "./io.mjs";
 import { userCanManage } from "./permissions.mjs";
@@ -57,10 +57,9 @@ function createSpellbookAppClass() {
           const preview = previewSpell(this.actor, spell);
           return {
             ...spell,
-            action: preview.cost?.action ?? "",
-            focus: preview.cost?.focus ?? "",
+            cost: preview.ready ? costSummary(preview.cost) : `${preview.cost?.action ?? ""} action · ${preview.cost?.focus ?? ""} focus`,
             range: preview.range ?? "",
-            damage: preview.damage ? `${preview.damage.total} ${preview.damage.type}`.trim() : ""
+            damage: preview.damage ? damageLabel(preview.damage) : ""
           };
         }),
         empty: spellbook.spells.length === 0

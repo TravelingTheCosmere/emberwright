@@ -2,10 +2,13 @@ import {
   characterKey,
   emptySpellbook,
   exportSpellbookFile,
+  costSummary,
+  damageLabel,
   knownComponents,
   parseCharacter,
   previewSpell,
-  serializeSpellbookFile
+  serializeSpellbookFile,
+  spellPartsLabel
 } from "../packages/engine/index.mjs";
 
 const STORAGE_INDEX = "emberwright.characters";
@@ -20,6 +23,7 @@ const state = {
   targetDc: "",
   spellName: "",
   autoName: "",
+  nameEdited: false,
   changing: false,
   renamingId: ""
 };
@@ -46,6 +50,9 @@ const els = {
   previewFocus: document.getElementById("preview-focus"),
   previewRange: document.getElementById("preview-range"),
   previewDamage: document.getElementById("preview-damage"),
+  previewDamageLabel: document.getElementById("preview-damage-label"),
+  previewHeroismCell: document.getElementById("preview-heroism-cell"),
+  previewHeroism: document.getElementById("preview-heroism"),
   previewDc: document.getElementById("preview-dc"),
   previewName: document.getElementById("spell-card-heading"),
   previewParts: document.getElementById("preview-parts"),
@@ -107,8 +114,12 @@ function applyCharacter(character, saved = {}) {
   state.compareIds = Array.isArray(saved.compareIds) ? saved.compareIds : [];
   state.spellbook = saved.spellbook ?? emptySpellbook();
   state.targetDc = saved.targetDc ?? "";
+  // A newly loaded or switched character starts from its own default name:
+  // drop any name typed for the previous character and clear the input itself.
   state.spellName = "";
   state.autoName = "";
+  state.nameEdited = false;
+  els.spellName.value = "";
   state.changing = false;
   state.renamingId = "";
   persist();
@@ -156,7 +167,7 @@ function choiceButton(label, id, kind, active) {
 function syncSpellName() {
   const preview = currentPreview();
   if (!preview.ready) return;
-  if (!state.spellName || state.spellName === state.autoName) {
+  if (!state.nameEdited) {
     state.spellName = preview.name;
   }
   state.autoName = preview.name;
@@ -199,6 +210,11 @@ function renderChoices(host, entries, kind, emptyEl) {
   });
 }
 
+function damageHeading(preview) {
+  if (preview?.damage?.restoration) return preview.damage.resource === "morale" ? "Rallying" : "Healing";
+  return "Damage";
+}
+
 function rangeLabel(preview) {
   if (!preview?.ready) return "—";
   return preview.range ? `${preview.range} ft` : "Self";
@@ -211,21 +227,27 @@ function renderPreview() {
     els.previewFocus.textContent = "—";
     els.previewRange.textContent = "—";
     els.previewDamage.textContent = "—";
+    els.previewDamageLabel.textContent = "Damage";
+    els.previewHeroismCell.hidden = true;
+    els.previewHeroism.textContent = "—";
     els.previewDc.textContent = "—";
     els.previewName.textContent = "Choose a rune and a gesture";
     els.previewParts.textContent = "The card fills in as you choose from this character";
+    if (!state.nameEdited) els.spellName.value = "";
     return;
   }
   els.previewAction.textContent = String(preview.cost.action);
   els.previewFocus.textContent = String(preview.cost.focus);
   els.previewRange.textContent = rangeLabel(preview);
-  els.previewDamage.textContent = `${preview.damage.total} ${preview.damage.type}`.trim();
+  els.previewDamage.textContent = damageLabel(preview.damage);
+  els.previewDamageLabel.textContent = damageHeading(preview);
+  const heroism = Number(preview.cost.heroism) || 0;
+  els.previewHeroismCell.hidden = heroism <= 0;
+  els.previewHeroism.textContent = heroism > 0 ? String(heroism) : "—";
   els.previewDc.textContent = preview.dc != null ? String(preview.dc) : "—";
   syncSpellName();
   els.previewName.textContent = state.spellName || preview.name;
-  els.previewParts.textContent = [state.selection.rune, state.selection.gesture, state.selection.inflection || "no inflection"]
-    .filter(Boolean)
-    .join(" · ");
+  els.previewParts.textContent = spellPartsLabel(state.selection, state.known);
   if (document.activeElement !== els.spellName) {
     els.spellName.value = state.spellName || preview.name;
   }
@@ -257,9 +279,9 @@ function renderCompare() {
     const title = document.createElement("h3");
     title.textContent = spell.name;
     const cost = document.createElement("p");
-    cost.textContent = `Action ${preview.cost?.action ?? "—"} · Focus ${preview.cost?.focus ?? "—"}`;
+    cost.textContent = preview.ready ? costSummary(preview.cost, { style: "title" }) : "Action — · Focus —";
     const rest = document.createElement("p");
-    rest.textContent = `Range ${rangeLabel(preview)} · Damage ${preview.damage ? `${preview.damage.total} ${preview.damage.type}` : "—"}`;
+    rest.textContent = `Range ${rangeLabel(preview)} · ${preview.damage?.restoration ? "" : "Damage "}${damageLabel(preview.damage)}`;
     const dc = document.createElement("p");
     dc.textContent = `DC ${preview.dc ?? "—"}`;
     card.append(title, cost, rest, dc);
@@ -294,6 +316,7 @@ function renderSpellbook() {
 
     const pick = document.createElement("input");
     pick.type = "checkbox";
+    pick.setAttribute("type", "checkbox");
     pick.checked = state.compareIds.includes(spell.id);
     pick.setAttribute("aria-label", `Compare ${spell.name}`);
     pick.addEventListener("change", () => toggleCompare(spell.id, pick.checked));
@@ -325,7 +348,7 @@ function renderSpellbook() {
       const meta = document.createElement("p");
       meta.className = "spell-meta";
       meta.textContent = preview.ready
-        ? `${preview.cost.action} action · ${preview.cost.focus} focus · ${rangeLabel(preview)} · ${preview.damage.total} ${preview.damage.type}`
+        ? `${costSummary(preview.cost)} · ${rangeLabel(preview)} · ${damageLabel(preview.damage)}`
         : spell.id;
       body.append(title, meta);
     }
@@ -430,6 +453,7 @@ els.targetDc.addEventListener("input", () => {
 });
 els.spellName.addEventListener("input", () => {
   state.spellName = els.spellName.value;
+  state.nameEdited = els.spellName.value.trim() !== "" && els.spellName.value !== state.autoName;
   const preview = currentPreview();
   if (preview.ready) els.previewName.textContent = state.spellName || preview.name;
 });
@@ -450,6 +474,7 @@ document.getElementById("save-spell").addEventListener("click", () => {
   });
   state.spellName = "";
   state.autoName = "";
+  state.nameEdited = false;
   persist();
   render();
   setStatus(`Saved ${name}`);

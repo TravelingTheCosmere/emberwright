@@ -170,7 +170,10 @@ export function previewSpell(actor, selection = {}, { target = null } = {}) {
   if (records.inflection?.id === "reach" && range) range *= 2;
   const damageBase = records.gesture.damage?.base || 0;
   const damageBonus = records.gesture.damage?.bonus || 0;
-  const defense = records.rune.restoration ? "wounds" : records.rune.defense;
+  // Crucible: a composed spell on a restorative rune (Life, Soul) restores by default.
+  // The Negate inflection turns restoration off (Life hook), leaving the rune's damage type.
+  const restoration = Boolean(records.rune.restoration) && records.inflection?.id !== "negate";
+  const defense = restoration ? "wounds" : records.rune.defense;
   const attackBonus = abilityBonus(actor, records.rune.scaling) + abilityBonus(actor, records.gesture.scaling);
   const chosenDc = explicitDc(target);
   return {
@@ -182,7 +185,14 @@ export function previewSpell(actor, selection = {}, { target = null } = {}) {
       .join(" "),
     cost,
     range,
-    damage: { base: damageBase, bonus: damageBonus, total: damageBase + damageBonus, type: records.rune.damageType || "" },
+    damage: {
+      base: damageBase,
+      bonus: damageBonus,
+      total: damageBase + damageBonus,
+      type: records.rune.damageType || "",
+      restoration,
+      resource: records.rune.resource || "health"
+    },
     attackBonus,
     defense,
     dc: chosenDc ?? targetDefense(target, defense),
@@ -198,6 +208,7 @@ function livePreview(actor, selection, target) {
     const spell = Spell.fromId(spellId(selection), { actor });
     spell.prepare?.();
     const defense = spell.usage?.defenseType || spell.rune?.defense;
+    const restoration = Boolean(spell.usage?.restoration);
     return {
       ready: true,
       id: spell.id || spellId(selection),
@@ -212,7 +223,9 @@ function livePreview(actor, selection, target) {
         base: Number(spell.damage?.base) || 0,
         bonus: Number(spell.damage?.bonus) || 0,
         total: (Number(spell.damage?.base) || 0) + (Number(spell.damage?.bonus) || 0),
-        type: spell.damage?.type || ""
+        type: spell.damage?.type || "",
+        restoration,
+        resource: spell.rune?.resource || "health"
       },
       defense,
       dc: Number.isFinite(Number(spell.usage?.dc)) ? Number(spell.usage.dc) : targetDefense(target, defense),
