@@ -1,9 +1,13 @@
 import {
   characterKey,
+  componentDescription,
+  componentLabel,
+  costSummary,
+  createIconElement,
+  damageLabel,
+  describeSpell,
   emptySpellbook,
   exportSpellbookFile,
-  costSummary,
-  damageLabel,
   knownComponents,
   parseCharacter,
   previewSpell,
@@ -13,6 +17,31 @@ import {
 
 const STORAGE_INDEX = "emberwright.characters";
 const storageKey = (key) => `emberwright.character.${key}`;
+
+const SAMPLE_CASTER = {
+  _id: "sampleArcanist01",
+  name: "Rowan, Arcanist",
+  type: "hero",
+  system: {
+    abilities: {
+      intellect: { base: 4, increases: 0, bonus: 0 },
+      presence: { base: 2, increases: 0, bonus: 0 },
+      wisdom: { base: 3, increases: 0, bonus: 0 }
+    }
+  },
+  items: [
+    { _id: "s-flame", name: "Rune: Flame", type: "talent", system: { spellcraft: "flame", keywords: ["rune"] } },
+    { _id: "s-life", name: "Rune: Life", type: "talent", system: { spellcraft: "life", keywords: ["rune"] } },
+    { _id: "s-storm", name: "Rune: Storm", type: "talent", system: { spellcraft: "storm", keywords: ["rune"] } },
+    { _id: "s-arrow", name: "Gesture: Arrow", type: "talent", system: { spellcraft: "arrow", keywords: ["gesture"] } },
+    { _id: "s-blast", name: "Gesture: Blast", type: "talent", system: { spellcraft: "blast", keywords: ["gesture"] } },
+    { _id: "s-touch", name: "Gesture: Touch", type: "talent", system: { spellcraft: "touch", keywords: ["gesture"] } },
+    { _id: "s-ward", name: "Gesture: Ward", type: "talent", system: { spellcraft: "ward", keywords: ["gesture"] } },
+    { _id: "s-glyph", name: "Signborn Lineage", type: "talent", system: { spellcraft: "emberGlyphspeak" } },
+    { _id: "s-reach", name: "Inflection: Reach", type: "talent", system: { spellcraft: "reach", keywords: ["inflection"] } },
+    { _id: "s-quicken", name: "Inflection: Quicken", type: "talent", system: { spellcraft: "quicken", keywords: ["inflection"] } }
+  ]
+};
 
 const state = {
   character: null,
@@ -32,6 +61,7 @@ const els = {
   loadPanel: document.getElementById("load-panel"),
   dropzone: document.getElementById("dropzone"),
   file: document.getElementById("character-file"),
+  loadSample: document.getElementById("load-sample"),
   status: document.getElementById("load-status"),
   empty: document.getElementById("empty-state"),
   planner: document.getElementById("planner"),
@@ -42,15 +72,22 @@ const els = {
   runes: document.getElementById("rune-list"),
   gestures: document.getElementById("gesture-list"),
   inflections: document.getElementById("inflection-list"),
+  runeDesc: document.getElementById("rune-desc"),
+  gestureDesc: document.getElementById("gesture-desc"),
+  inflectionDesc: document.getElementById("inflection-desc"),
   runeEmpty: document.getElementById("rune-empty"),
   gestureEmpty: document.getElementById("gesture-empty"),
   inflectionEmpty: document.getElementById("inflection-empty"),
   targetDc: document.getElementById("target-dc"),
+  spellCard: document.getElementById("spell-card"),
+  previewEmblem: document.getElementById("preview-emblem"),
+  previewSummary: document.getElementById("preview-summary"),
   previewAction: document.getElementById("preview-action"),
   previewFocus: document.getElementById("preview-focus"),
   previewRange: document.getElementById("preview-range"),
   previewDamage: document.getElementById("preview-damage"),
   previewDamageLabel: document.getElementById("preview-damage-label"),
+  previewDamageIcon: document.getElementById("preview-damage-icon"),
   previewHeroismCell: document.getElementById("preview-heroism-cell"),
   previewHeroism: document.getElementById("preview-heroism"),
   previewDc: document.getElementById("preview-dc"),
@@ -65,6 +102,26 @@ const els = {
   savedWrap: document.getElementById("saved-characters"),
   savedSelect: document.getElementById("character-select")
 };
+
+function icon(kind, id, size = 17, className = "ew-icon") {
+  return createIconElement(document, kind, id, { size, className });
+}
+
+function hydrateStaticStatIcons() {
+  for (const host of document.querySelectorAll("[data-stat-icon]")) {
+    const key = host.getAttribute("data-stat-icon");
+    if (key) host.replaceChildren(icon("ui", key, 14));
+  }
+  const heroismDt = els.previewHeroismCell?.querySelector("dt");
+  if (heroismDt) {
+    const label = heroismDt.textContent || "Heroism";
+    const span = document.createElement("span");
+    span.className = "stat-icon";
+    span.setAttribute("aria-hidden", "true");
+    span.append(icon("ui", "heroism", 14));
+    heroismDt.replaceChildren(span, label);
+  }
+}
 
 function setStatus(message, isError = false) {
   els.status.textContent = message;
@@ -158,7 +215,17 @@ function choiceButton(label, id, kind, active) {
   button.tabIndex = active ? 0 : -1;
   button.dataset.kind = kind;
   button.dataset.id = id;
-  button.textContent = label;
+  if (kind === "rune" && id) button.setAttribute("data-rune", id);
+
+  const glyph = document.createElement("span");
+  glyph.className = "choice-icon";
+  glyph.append(icon(kind, id, 16));
+
+  const text = document.createElement("span");
+  text.className = "choice-label";
+  text.textContent = label;
+
+  button.append(glyph, text);
   button.addEventListener("click", () => selectChoice(kind, id));
   button.addEventListener("keydown", (event) => moveChoice(event, kind));
   return button;
@@ -197,7 +264,7 @@ function moveChoice(event, kind) {
   selectChoice(kind, buttons[next].dataset.id);
 }
 
-function renderChoices(host, entries, kind, emptyEl) {
+function renderChoices(host, entries, kind, emptyEl, descEl) {
   host.replaceChildren();
   emptyEl.hidden = entries.length > 0;
   // Offer "None" only when the character knows at least one inflection;
@@ -208,6 +275,12 @@ function renderChoices(host, entries, kind, emptyEl) {
     const active = hasActive ? state.selection[kind] === entry.id : index === 0 && kind === "inflection";
     host.append(choiceButton(entry.name || entry.id, entry.id, kind, active));
   });
+  if (descEl) {
+    const activeId = state.selection[kind];
+    const desc = activeId ? componentDescription(kind, activeId) : "";
+    descEl.hidden = !desc;
+    descEl.textContent = desc;
+  }
 }
 
 function damageHeading(preview) {
@@ -215,24 +288,75 @@ function damageHeading(preview) {
   return "Damage";
 }
 
+function damageIconKey(preview) {
+  if (preview?.damage?.restoration) return preview.damage.resource === "morale" ? "rallying" : "healing";
+  return "damage";
+}
+
 function rangeLabel(preview) {
   if (!preview?.ready) return "—";
   return preview.range ? `${preview.range} ft` : "Self";
 }
 
+function renderPartLine(host, selection, known) {
+  host.replaceChildren();
+  const parts = [];
+  if (selection.rune) {
+    parts.push({ kind: "rune", id: selection.rune, text: componentLabel("rune", selection.rune, known) });
+  }
+  if (selection.gesture) {
+    parts.push({ kind: "gesture", id: selection.gesture, text: componentLabel("gesture", selection.gesture, known) });
+  }
+  if (selection.inflection) {
+    parts.push({ kind: "inflection", id: selection.inflection, text: componentLabel("inflection", selection.inflection, known) });
+  } else {
+    parts.push({ kind: "inflection", id: "", text: "no inflection", muted: true });
+  }
+  parts.forEach((part, index) => {
+    if (index > 0) {
+      const sep = document.createElement("span");
+      sep.className = "part-sep";
+      sep.textContent = " · ";
+      host.append(sep);
+    }
+    const token = document.createElement("span");
+    token.className = part.muted ? "part-token is-muted" : "part-token";
+    if (part.kind === "rune") token.setAttribute("data-rune", part.id);
+    if (!part.muted) token.append(icon(part.kind, part.id, 13));
+    const label = document.createElement("span");
+    label.textContent = part.text;
+    token.append(label);
+    host.append(token);
+  });
+}
+
 function renderPreview() {
   const preview = currentPreview();
+  const activeRune = state.selection.rune || "";
+  if (els.spellCard) {
+    els.spellCard.setAttribute("data-rune", activeRune);
+  }
+  if (els.previewEmblem) {
+    els.previewEmblem.replaceChildren(
+      activeRune ? icon("rune", activeRune, 26) : icon("ui", "brand", 26)
+    );
+  }
   if (!preview.ready) {
     els.previewAction.textContent = "—";
     els.previewFocus.textContent = "—";
     els.previewRange.textContent = "—";
     els.previewDamage.textContent = "—";
     els.previewDamageLabel.textContent = "Damage";
+    if (els.previewDamageIcon) els.previewDamageIcon.replaceChildren(icon("ui", "damage", 14));
     els.previewHeroismCell.hidden = true;
     els.previewHeroism.textContent = "—";
     els.previewDc.textContent = "—";
     els.previewName.textContent = "Choose a rune and a gesture";
-    els.previewParts.textContent = "The card fills in as you choose from this character";
+    els.previewParts.textContent = "The spell entry fills in as you choose from this character";
+    if (els.previewSummary) {
+      els.previewSummary.hidden = true;
+      els.previewSummary.textContent = "";
+    }
     if (!state.nameEdited) els.spellName.value = "";
     return;
   }
@@ -241,6 +365,7 @@ function renderPreview() {
   els.previewRange.textContent = rangeLabel(preview);
   els.previewDamage.textContent = damageLabel(preview.damage);
   els.previewDamageLabel.textContent = damageHeading(preview);
+  if (els.previewDamageIcon) els.previewDamageIcon.replaceChildren(icon("ui", damageIconKey(preview), 14));
   const heroism = Number(preview.cost.heroism) || 0;
   els.previewHeroismCell.hidden = heroism <= 0;
   els.previewHeroism.textContent = heroism > 0 ? String(heroism) : "—";
@@ -248,6 +373,12 @@ function renderPreview() {
   syncSpellName();
   els.previewName.textContent = state.spellName || preview.name;
   els.previewParts.textContent = spellPartsLabel(state.selection, state.known);
+  renderPartLine(els.previewParts, state.selection, state.known);
+  if (els.previewSummary) {
+    const summary = describeSpell(preview, state.selection, state.known);
+    els.previewSummary.hidden = !summary;
+    els.previewSummary.textContent = summary;
+  }
   if (document.activeElement !== els.spellName) {
     els.spellName.value = state.spellName || preview.name;
   }
@@ -258,6 +389,16 @@ function selectedCompareSpells() {
     .map((id) => state.spellbook.spells.find((spell) => spell.id === id))
     .filter(Boolean)
     .slice(0, 3);
+}
+
+function makeCompareRow(iconKey, text, extraClass = "") {
+  const row = document.createElement("p");
+  row.className = extraClass ? `compare-stat ${extraClass}` : "compare-stat";
+  row.append(icon("ui", iconKey, 14));
+  const span = document.createElement("span");
+  span.textContent = text;
+  row.append(span);
+  return row;
 }
 
 function renderCompare() {
@@ -276,15 +417,35 @@ function renderCompare() {
     const preview = previewFor(spell);
     const card = document.createElement("article");
     card.className = "compare-card";
+    if (spell.rune) card.setAttribute("data-rune", spell.rune);
+
+    const head = document.createElement("div");
+    head.className = "compare-head";
+    const emblem = document.createElement("span");
+    emblem.className = "compare-seal";
+    emblem.append(icon("rune", spell.rune, 18));
     const title = document.createElement("h3");
     title.textContent = spell.name;
-    const cost = document.createElement("p");
-    cost.textContent = preview.ready ? costSummary(preview.cost, { style: "title" }) : "Action — · Focus —";
-    const rest = document.createElement("p");
-    rest.textContent = `Range ${rangeLabel(preview)} · ${preview.damage?.restoration ? "" : "Damage "}${damageLabel(preview.damage)}`;
-    const dc = document.createElement("p");
-    dc.textContent = `DC ${preview.dc ?? "—"}`;
-    card.append(title, cost, rest, dc);
+    head.append(emblem, title);
+
+    const stats = document.createElement("div");
+    stats.className = "compare-stats";
+    const costText = preview.ready ? costSummary(preview.cost, { style: "title" }) : "Action — · Focus —";
+    stats.append(makeCompareRow("action", costText, Number(preview.cost?.heroism) > 0 ? "has-heroism" : ""));
+    stats.append(makeCompareRow("range", `Range ${rangeLabel(preview)}`));
+    const dmgText = `${preview.damage?.restoration ? "" : "Damage "}${damageLabel(preview.damage)}`;
+    stats.append(makeCompareRow(damageIconKey(preview), dmgText));
+    stats.append(makeCompareRow("dc", `DC ${preview.dc ?? "—"}`));
+
+    const desc = describeSpell(preview, spell, state.known);
+    if (desc) {
+      const note = document.createElement("p");
+      note.className = "compare-desc";
+      note.textContent = desc;
+      card.append(head, stats, note);
+    } else {
+      card.append(head, stats);
+    }
     els.compareBoard.append(card);
   }
 }
@@ -305,6 +466,42 @@ function toggleCompare(id, checked) {
   render();
 }
 
+function makeMetaItem(iconKey, text, extraClass = "") {
+  const item = document.createElement("span");
+  item.className = extraClass ? `meta-item ${extraClass}` : "meta-item";
+  item.append(icon("ui", iconKey, 13));
+  const label = document.createElement("span");
+  label.textContent = text;
+  item.append(label);
+  return item;
+}
+
+function renderSpellMeta(metaEl, preview, fallback) {
+  metaEl.replaceChildren();
+  if (!preview.ready) {
+    metaEl.textContent = fallback;
+    return;
+  }
+  const items = [
+    makeMetaItem("action", `${preview.cost.action} action`),
+    makeMetaItem("focus", `${preview.cost.focus} focus`)
+  ];
+  if (Number(preview.cost.heroism) > 0) {
+    items.push(makeMetaItem("heroism", `${preview.cost.heroism} heroism`, "is-heroism"));
+  }
+  items.push(makeMetaItem("range", rangeLabel(preview)));
+  items.push(makeMetaItem(damageIconKey(preview), damageLabel(preview.damage), preview.damage?.restoration ? "is-restoration" : ""));
+  items.forEach((entry, index) => {
+    if (index > 0) {
+      const sep = document.createElement("span");
+      sep.className = "meta-sep";
+      sep.textContent = " · ";
+      metaEl.append(sep);
+    }
+    metaEl.append(entry);
+  });
+}
+
 function renderSpellbook() {
   els.bookName.value = state.spellbook.name;
   els.spellList.replaceChildren();
@@ -312,6 +509,7 @@ function renderSpellbook() {
   for (const spell of state.spellbook.spells) {
     const item = document.createElement("li");
     item.className = "spell-entry";
+    if (spell.rune) item.setAttribute("data-rune", spell.rune);
     const preview = previewFor(spell);
 
     const pick = document.createElement("input");
@@ -321,7 +519,12 @@ function renderSpellbook() {
     pick.setAttribute("aria-label", `Compare ${spell.name}`);
     pick.addEventListener("change", () => toggleCompare(spell.id, pick.checked));
 
+    const badge = document.createElement("div");
+    badge.className = "spell-rune-seal";
+    badge.append(icon("rune", spell.rune, 18));
+
     const body = document.createElement("div");
+    body.className = "spell-entry-body";
     if (state.renamingId === spell.id) {
       const input = document.createElement("input");
       input.type = "text";
@@ -347,24 +550,38 @@ function renderSpellbook() {
       title.textContent = spell.name;
       const meta = document.createElement("p");
       meta.className = "spell-meta";
-      meta.textContent = preview.ready
-        ? `${costSummary(preview.cost)} · ${rangeLabel(preview)} · ${damageLabel(preview.damage)}`
-        : spell.id;
+      renderSpellMeta(meta, preview, spell.id);
       body.append(title, meta);
+      const desc = describeSpell(preview, spell, state.known);
+      if (desc) {
+        const summary = document.createElement("p");
+        summary.className = "spell-desc";
+        summary.textContent = desc;
+        body.append(summary);
+      }
     }
 
     const tools = document.createElement("div");
     tools.className = "spell-tools";
     const rename = document.createElement("button");
     rename.type = "button";
-    rename.textContent = "Rename";
+    rename.className = "tool-btn";
+    rename.append(icon("ui", "rename", 14));
+    const renameLabel = document.createElement("span");
+    renameLabel.textContent = "Rename";
+    rename.append(renameLabel);
     rename.addEventListener("click", () => {
       state.renamingId = spell.id;
       render();
     });
+
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.textContent = "Delete";
+    remove.className = "tool-btn tool-danger";
+    remove.append(icon("ui", "delete", 14));
+    const removeLabel = document.createElement("span");
+    removeLabel.textContent = "Delete";
+    remove.append(removeLabel);
     remove.addEventListener("click", () => {
       state.spellbook.spells = state.spellbook.spells.filter((entry) => entry.id !== spell.id);
       state.compareIds = state.compareIds.filter((id) => id !== spell.id);
@@ -372,7 +589,7 @@ function renderSpellbook() {
       render();
     });
     tools.append(rename, remove);
-    item.append(pick, body, tools);
+    item.append(pick, badge, body, tools);
     els.spellList.append(item);
   }
 }
@@ -390,6 +607,31 @@ function renderSaved() {
   if (state.character) els.savedSelect.value = characterKey(state.character);
 }
 
+function renderCharacterStats(known) {
+  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  els.characterStats.replaceChildren();
+  const entries = [
+    { iconKey: "rune", text: count(known.runes.length, "rune", "runes") },
+    { iconKey: "gesture", text: count(known.gestures.length, "gesture", "gestures") },
+    { iconKey: "inflection", text: count(known.inflections.length, "inflection", "inflections") }
+  ];
+  entries.forEach((entry, index) => {
+    if (index > 0) {
+      const sep = document.createElement("span");
+      sep.className = "ledger-sep";
+      sep.textContent = " · ";
+      els.characterStats.append(sep);
+    }
+    const item = document.createElement("span");
+    item.className = "ledger-token";
+    item.append(icon("ui", entry.iconKey, 13));
+    const label = document.createElement("span");
+    label.textContent = entry.text;
+    item.append(label);
+    els.characterStats.append(item);
+  });
+}
+
 function render() {
   const loaded = Boolean(state.character);
   const showLoad = !loaded || state.changing;
@@ -402,8 +644,7 @@ function render() {
 
   const known = state.known;
   els.characterName.textContent = state.character.name;
-  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  els.characterStats.textContent = `${count(known.runes.length, "rune", "runes")} · ${count(known.gestures.length, "gesture", "gestures")} · ${count(known.inflections.length, "inflection", "inflections")}`;
+  renderCharacterStats(known);
   if (known.runesmith.length) {
     els.runesmith.hidden = false;
     els.runesmith.textContent = `Runesmith items: ${known.runesmith.map((entry) => entry.name).join(", ")}`;
@@ -413,16 +654,25 @@ function render() {
   }
   if (state.changing) return;
 
-  renderChoices(els.runes, known.runes, "rune", els.runeEmpty);
-  renderChoices(els.gestures, known.gestures, "gesture", els.gestureEmpty);
-  renderChoices(els.inflections, known.inflections, "inflection", els.inflectionEmpty);
+  renderChoices(els.runes, known.runes, "rune", els.runeEmpty, els.runeDesc);
+  renderChoices(els.gestures, known.gestures, "gesture", els.gestureEmpty, els.gestureDesc);
+  renderChoices(els.inflections, known.inflections, "inflection", els.inflectionEmpty, els.inflectionDesc);
   els.targetDc.value = state.targetDc;
   renderPreview();
   renderSpellbook();
   renderCompare();
 }
 
+hydrateStaticStatIcons();
+
 els.file.addEventListener("change", () => loadFile(els.file.files?.[0]));
+els.loadSample?.addEventListener("click", () => {
+  const character = parseCharacter(JSON.stringify(SAMPLE_CASTER));
+  applyCharacter(character, {
+    selection: { rune: "flame", gesture: "arrow", inflection: "emberGlyphspeak" }
+  });
+  setStatus(`Loaded sample caster ${character.name}`);
+});
 els.dropzone.addEventListener("click", (event) => {
   if (event.target.closest("label, input, button, select")) return;
   els.file.click();
