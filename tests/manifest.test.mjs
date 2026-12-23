@@ -12,13 +12,13 @@ const web = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
 test("module.json has the Foundry v14 Emberwright identity", () => {
   assert.equal(manifest.id, "emberwright");
   assert.equal(manifest.title, "Emberwright");
-  assert.equal(manifest.version, "0.4.0");
+  assert.equal(manifest.version, "0.4.1");
   assert.equal(manifest.compatibility.minimum, "14.371");
   assert.equal(manifest.compatibility.verified, "14");
   assert.equal(manifest.relationships.systems[0].id, "crucible");
   assert.equal(manifest.relationships.systems[0].compatibility.minimum, "0.12.0");
   assert.equal(manifest.manifest, "https://github.com/TravelingTheCosmere/emberwright/releases/latest/download/module.json");
-  assert.equal(manifest.download, "https://github.com/TravelingTheCosmere/emberwright/releases/latest/download/emberwright.zip");
+  assert.equal(manifest.download, "https://github.com/TravelingTheCosmere/emberwright/releases/download/v0.4.1/emberwright.zip");
 });
 
 test("Greywolf Games is credited without a personal name", () => {

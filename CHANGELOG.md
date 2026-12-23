@@ -2,6 +2,14 @@
 
 All notable changes to Emberwright are listed here. Versions follow semantic versioning while the project is in beta.
 
+## 0.4.1
+
+Documentation and Foundry submission polish. No change to spell math or module behavior.
+
+- Added the [Emberwright User Guide](docs/USER-GUIDE.md), covering the web planner, spellbook export and import, and the native Foundry integrations from v0.4.0, with new generic screenshots in `docs/images/`.
+- Linked the user guide from the README and replaced the README screenshots, which still showed the Beta 0.3.3 footer, with current captures, including the Hero sheet Spellbook section.
+- `module.json` now pins `download` to this release's zip (`releases/download/v0.4.1/emberwright.zip`). `manifest` stays on the stable `releases/latest/download/module.json` URL.
+
 ## 0.4.0
 
 Native Crucible UI integrations for saved spells, styled to blend cleanly with Crucible's own sheets and dialogs.

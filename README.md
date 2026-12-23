@@ -7,15 +7,19 @@ Emberwright plans spells for the **Crucible** game system and the **Ember** sett
 
 Published by [Greywolf Games](https://greywolfgames.net) under the MIT license.
 
+## User guide
+
+The [Emberwright User Guide](docs/USER-GUIDE.md) walks through the web planner and the Foundry module step by step, with screenshots: loading a hero, composing spells, managing the spellbook, importing it into Foundry, and the native Hero sheet, Cast Spell window, and Command Dock integrations.
+
 ## Screenshots
 
-The screenshots use the built-in sample caster, Rowan, Arcanist.
+The screenshots use generic test heroes.
 
-![Load screen: drop a character export, choose a file, or try the sample caster](docs/screenshots/load-character.png)
+![The planner's load screen: drop a character export, choose a file, or try the sample caster](docs/images/01-planner-load.png)
 
-![Compose view with Glyphspeak Flame Arrow and the Moderate defense preset selected](docs/screenshots/compose.png)
+![Compose view with Flame Arrow and the Moderate defense preset selected](docs/images/03-planner-compose.png)
 
-![Spellbook with three saved spells selected for side-by-side comparison](docs/screenshots/spellbook-compare.png)
+![The Hero sheet Spells tab with the Emberwright Spellbook section](docs/images/05-foundry-sheet-spellbook.png)
 
 ## Web planner
 
@@ -28,6 +32,8 @@ The screenshots use the built-in sample caster, Rowan, Arcanist.
 The planner is a static page with no backend. Character data stays in your browser, saved in `localStorage` for each character.
 
 ## Foundry VTT module
+
+See the [User Guide](docs/USER-GUIDE.md) for a full walkthrough.
 
 Requires Foundry VTT 14.371 or later and the Crucible system 0.12.0 or later.
 
