@@ -131,6 +131,42 @@ export function componentDescription(kind, id) {
   return "";
 }
 
+/** True when a composed spell deals damage (not restoration and more than 0). */
+function dealsDamage(preview) {
+  const dmg = preview?.damage;
+  return Boolean(preview?.ready && dmg && !dmg.restoration && Number(dmg.total) > 0);
+}
+
+/**
+ * Gesture helper text for the Compose step, adjusted for the current spell:
+ * - Reach doubles the gesture's effective range, so the gesture's own range
+ *   figure (its catalog maximum) is shown doubled, matching the Spell Entry card.
+ *   Other distances in the text (area sizes, widths) are left alone.
+ * - A Ward that deals damage is never described as "protective".
+ */
+export function gestureDescription(id, preview = null, selection = {}) {
+  const key = String(id || "").trim();
+  let text = GESTURE_DESCRIPTIONS[key] ?? "";
+  if (!text) return "";
+  const inflectionId = selection.inflection || preview?.inflection?.id || "";
+  const baseRange = Number(lookupRecord("gestures", key)?.range?.maximum) || 0;
+  if (inflectionId === "reach" && baseRange > 0) {
+    // Replace only the standalone "<base> ft" figure, never part of a larger number.
+    const figure = `${baseRange} ft`;
+    for (let at = text.indexOf(figure); at !== -1; at = text.indexOf(figure, at + 1)) {
+      const before = text[at - 1] ?? "";
+      const after = text[at + figure.length] ?? "";
+      if (/[\d.]/.test(before) || /\w/.test(after)) continue;
+      text = `${text.slice(0, at)}${baseRange * 2} ft (Reach)${text.slice(at + figure.length)}`;
+      break;
+    }
+  }
+  if (key === "ward" && dealsDamage(preview) && (selection.gesture || preview?.gesture?.id || "ward") === "ward") {
+    text = text.replace(/^Protective self-ward guarding against the rune's domain/, "Self-ward that turns the rune's power outward as harm");
+  }
+  return text;
+}
+
 /**
  * Assemble a natural, plain-English table summary for a composed spell.
  */
@@ -140,7 +176,9 @@ export function describeSpell(preview, selection = {}, known = null) {
   const runeId = selection.rune || preview.rune?.id || "";
   const inflectionId = selection.inflection || preview.inflection?.id || "";
 
-  const delivery = GESTURE_PHRASES[gestureId] ?? `Casts ${componentLabel("gesture", gestureId, known)}`;
+  let delivery = GESTURE_PHRASES[gestureId] ?? `Casts ${componentLabel("gesture", gestureId, known)}`;
+  // A Ward that deals damage (for example Negate Life Ward) is not protective.
+  if (gestureId === "ward" && dealsDamage(preview)) delivery = "Raises a harmful self-ward";
   const rangeClause = preview.range ? ` up to ${preview.range} ft` : "";
 
   const dmg = preview.damage;
