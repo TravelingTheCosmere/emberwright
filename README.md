@@ -1,67 +1,64 @@
 # Emberwright
 
-Spell and rune planner for the **Crucible** game system and the **Ember** setting.
+Emberwright plans spells for the **Crucible** game system and the **Ember** setting. It comes in two parts:
 
-Emberwright has two parts:
+- A web planner at [emberwright.greywolfgames.net](https://emberwright.greywolfgames.net).
+- A Foundry VTT module (`emberwright`) that imports spellbooks from the planner, keeps them on the actor, and casts the saved spells.
 
-1. A static web planner for [emberwright.greywolfgames.net](https://emberwright.greywolfgames.net)
-2. A Foundry VTT v14 module (`emberwright`) that imports those spellbooks and casts saved spells
+Published by [Greywolf Games](https://greywolfgames.net) under the MIT license.
 
-Published by [Greywolf Games](https://greywolfgames.net). MIT licensed.
+## Screenshots
 
-The shared compose engine lives in `packages/engine`. Both the web page and the Foundry module use it. Compose math, catalog lookup, and casting follow the Spellcraft Composer from [ember-crucible-toolkit](https://github.com/TravelingTheCosmere/ember-crucible-toolkit) v0.2.0. Emberwright does not depend on that toolkit.
+The screenshots use the built-in sample caster, Rowan, Arcanist.
 
-Character data always comes from the loaded hero. The planner lists only the runes, gestures, and inflections that character knows, plus runesmith rune items when present. It does not ship a hard-coded rune list or sample characters.
+![Load screen: drop a character export, choose a file, or try the sample caster](docs/screenshots/load-character.png)
 
-This repository does not bundle Crucible, Ember, or Foundry proprietary art or rules text.
+![Compose view with Glyphspeak Flame Arrow and the Moderate defense preset selected](docs/screenshots/compose.png)
+
+![Spellbook with three saved spells selected for side-by-side comparison](docs/screenshots/spellbook-compare.png)
 
 ## Web planner
 
-The page is static. There is no backend. Character files stay in the browser and are saved to `localStorage` per character. The footer shows the package version as `Beta 0.x.y`.
+1. Load a Foundry actor JSON export or an Ember Character Builder JSON file. You can drop the file on the page or use the file picker.
+2. Pick a rune, a gesture, and optionally an inflection. The lists only show what the loaded character knows.
+3. Optionally pick a target defense (Low, Moderate, High, or a custom DC) to see the odds for each outcome.
+4. Read the Spell Entry card: Action, Focus, and Heroism costs, range, damage or healing, the defense it targets, and a short description.
+5. Save spells to a spellbook, compare two or three of them side by side, and export the book as an `.emberwright.json` file.
 
-1. Load a Foundry actor JSON export or an Ember Character Builder JSON file by drag-and-drop or the file picker.
-2. Combine the character's known runes, gestures, and inflections.
-3. Read the live preview of action cost, Focus cost, range, damage, and target DC.
-4. Compare combinations side by side.
-5. Save spells to a named spellbook.
-6. Export the spellbook as an `.emberwright.json` file.
-
-### Run locally
-
-```
-npm run build:web
-npm run serve:web
-```
-
-Open `http://127.0.0.1:4173`.
-
-Cloudflare Pages output is `web/dist`. Build command: `npm run build:web`. This repository does not deploy the site.
+The planner is a static page with no backend. Character data stays in your browser, saved in `localStorage` for each character.
 
 ## Foundry VTT module
 
-Requires Foundry VTT 14.371 or later and Crucible 0.12.0.
+Requires Foundry VTT 14.371 or later and the Crucible system 0.12.0 or later.
 
 ### Install
 
-1. In Foundry, open **Add-on Modules → Install Module**.
-2. Paste the manifest URL:
+1. In Foundry, go to **Add-on Modules** and click **Install Module**.
+2. Paste this manifest URL into the field at the bottom:
 
-```
-https://github.com/TravelingTheCosmere/emberwright/releases/latest/download/module.json
-```
+   ```
+   https://github.com/TravelingTheCosmere/emberwright/releases/latest/download/module.json
+   ```
 
-3. Enable **Emberwright** in a Crucible world.
+3. Click **Install**, then enable **Emberwright** in your Crucible world under **Manage Modules**.
 
-Manual install: unzip `emberwright.zip` into `Data/modules/emberwright` so `module.json` sits in that folder.
+To install by hand, download `emberwright.zip` from the [latest release](https://github.com/TravelingTheCosmere/emberwright/releases/latest) and unzip it into `Data/modules/emberwright`, so that `module.json` is directly inside that folder.
 
 ### Use
 
-- Import an `.emberwright.json` file from the Actors sidebar. The module matches by actor id, then by name, and asks you to confirm before writing.
-- Saved spells are stored on the actor in flags under `emberwright`.
-- Owners and the GM can open the Spellbook window from the actor sheet. **Cast** goes through Crucible's composed spell action so the chat card matches a native cast.
-- Drag a saved spell onto the macro bar.
-- Export the actor's spellbook back to `.emberwright.json`.
-- If ember-crucible-toolkit v0.2.0 stored spell favorites on the actor, Emberwright reads those flags once and copies them into the spellbook.
+- **Import Spellbook** in the Actors sidebar header reads an `.emberwright.json` file. It matches the actor by id first, then by name, and asks before writing anything.
+- The actor's Spellbook opens from the Spellbook button on the actor sheet header. **Cast** uses Crucible's composed spell action, so the chat card is the same as a normal cast.
+- Drag a saved spell to the macro bar to make a macro for it.
+- **Export Spellbook** writes the actor's spells back to an `.emberwright.json` file.
+- If ember-crucible-toolkit 0.2.0 saved spell favorites on an actor, Emberwright copies them into the spellbook once.
+
+Saved spells are stored on the actor in `emberwright` flags.
+
+## Content and compatibility notes
+
+The planner lists only runes, gestures, and inflections that the loaded character knows. The repository does not include Crucible, Ember, or Foundry art or rules text.
+
+The shared engine is in `packages/engine`. Its compose math, catalog lookup, and casting follow the Spellcraft Composer in [ember-crucible-toolkit](https://github.com/TravelingTheCosmere/ember-crucible-toolkit) 0.2.0, but Emberwright does not depend on that module.
 
 ## Development
 
@@ -70,10 +67,13 @@ npm run lint
 npm test
 npm run package
 npm run build:web
+npm run serve:web
 ```
 
-Tests cover engine math, character parsing, spellbook file round-trip, actor matching, permissions, toolkit favorite migration, the module manifest, and packaging.
+`npm run serve:web` serves the built planner at `http://127.0.0.1:4173`. For a static host, the build output is `web/dist` and the build command is `npm run build:web`.
+
+See [CHANGELOG.md](CHANGELOG.md) for release notes and [CONTRIBUTING.md](CONTRIBUTING.md) for bug reports.
 
 ## License
 
-MIT. Copyright (c) 2026 Greywolf Games. See `LICENSE`.
+MIT. Copyright (c) 2026 Greywolf Games. See [LICENSE](LICENSE).
