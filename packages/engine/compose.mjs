@@ -1,4 +1,4 @@
-import { abilityBonus } from "./abilities.mjs";
+import { scalingAbilityBonus, skillBonus } from "./abilities.mjs";
 import { lookupRecord, spellRecords, spellcraftKind } from "./catalog.mjs";
 
 function asArray(items) {
@@ -37,13 +37,6 @@ function remember(known, kind, id, item) {
   if (kind === "rune") known.runes.add(id);
   if (kind === "gesture") known.gestures.add(id);
   if (kind === "inflection") known.inflections.add(id);
-  if (item && isRunesmithItem(item) && kind === "rune") {
-    known.runesmith.push({
-      id,
-      itemId: item.id ?? item._id ?? "",
-      name: item.name ?? id
-    });
-  }
 }
 
 /**
@@ -107,6 +100,14 @@ function explicitDc(target) {
  * List only the runes, gestures, and inflections this character knows.
  * Sources: grimoire, owned spellcraft items, builder id lists, runesmith items.
  */
+/**
+ * List only the runes, gestures, and inflections this character knows.
+ * Sources: the actor's grimoire, spellcraft granted by talents, and builder id lists.
+ * Crucible grants spellcraft only through talents (actor-base #prepareTalents), so
+ * Runesmith loot items are listed separately but never counted as known runes.
+ * Crucible also grants the Touch gesture to anyone who knows at least one rune
+ * (#finalizeGrimoire).
+ */
 export function knownComponents(actor) {
   const known = { runes: new Set(), gestures: new Set(), inflections: new Set(), runesmith: [] };
   const names = { runes: new Map(), gestures: new Map(), inflections: new Map() };
@@ -119,15 +120,25 @@ export function knownComponents(actor) {
   for (const id of actor?.gestures ?? []) known.gestures.add(id);
   for (const id of actor?.inflections ?? []) known.inflections.add(id);
 
-  for (const item of asArray(actor?.items)) {
+  const items = asArray(actor?.items);
+  const hasTalents = items.some((item) => item?.type === "talent");
+  for (const item of items) {
     const found = componentKind(item);
     if (!found) continue;
+    if (isRunesmithItem(item) && item?.type !== "talent") {
+      if (found.kind === "rune") {
+        known.runesmith.push({ id: found.id, itemId: item.id ?? item._id ?? "", name: item.name ?? found.id });
+      }
+      continue;
+    }
+    // Exports: only talents grant spellcraft. Live actors already expose the grimoire.
+    if (hasTalents && item?.type !== "talent") continue;
     remember(known, found.kind, found.id, item);
-    if (item?.name && !isRunesmithItem(item)) names[`${found.kind}s`]?.set(found.id, item.name);
-    else if (item?.name && !names[`${found.kind}s`]?.has(found.id)) names[`${found.kind}s`]?.set(found.id, item.name);
+    if (item?.name) names[`${found.kind}s`]?.set(found.id, item.name);
   }
 
   rebucket(known, names);
+  if (known.runes.size) known.gestures.add("touch");
 
   return {
     runes: decorate("runes", known.runes, names.runes),
@@ -148,6 +159,103 @@ function targetDefense(target, defense) {
   return Number.isFinite(total) ? total : null;
 }
 
+// Target types whose region is anchored to the caster (Crucible SYSTEM.ACTION.TARGET_TYPES).
+const SELF_ANCHORED_REGIONS = {
+  cone: "cone",
+  fan: "cone",
+  pulse: "emanation",
+  aura: "emanation",
+  ray: "line"
+};
+
+// Weapon categories used to read a hero's main-hand weapon from an export.
+const WEAPON_CATEGORIES = {
+  unarmed: { hands: 1, scaling: "strength.dexterity", actionCost: 2, damage: 3, range: 1 },
+  light1: { hands: 1, scaling: "dexterity", actionCost: 2, damage: 3, range: 1 },
+  simple1: { hands: 1, scaling: "strength", actionCost: 2, damage: 4, range: 1 },
+  balanced1: { hands: 1, scaling: "strength.dexterity", actionCost: 2, damage: 5, range: 2 },
+  heavy1: { hands: 1, scaling: "strength", actionCost: 3, damage: 6, range: 2 },
+  simple2: { hands: 2, scaling: "strength", actionCost: 3, damage: 6, range: 2 },
+  balanced2: { hands: 2, scaling: "strength.dexterity", actionCost: 3, damage: 7, range: 3 },
+  heavy2: { hands: 2, scaling: "strength", actionCost: 3, damage: 8, range: 3 },
+  projectile1: { hands: 1, scaling: "strength.dexterity", actionCost: 2, damage: 4, range: 60 },
+  projectile2: { hands: 2, scaling: "strength.dexterity", actionCost: 3, damage: 6, range: 120 },
+  mechanical1: { hands: 1, scaling: "dexterity", actionCost: 2, damage: 4, range: 60 },
+  mechanical2: { hands: 2, scaling: "dexterity", actionCost: 2, damage: 6, range: 120 },
+  talisman1: { hands: 1, scaling: "presence", actionCost: 2, damage: 2, range: 30 },
+  talisman2: { hands: 2, scaling: "presence", actionCost: 3, damage: 3, range: 30 }
+};
+const SLOTS = { EITHER: 0, MAINHAND: 1, OFFHAND: 2, TWOHAND: 3 };
+
+function weaponStats(item) {
+  const sys = item?.system ?? {};
+  const live = globalThis.SYSTEM?.WEAPON?.CATEGORIES?.[sys.category] ?? globalThis.CONFIG?.CRUCIBLE?.WEAPON?.CATEGORIES?.[sys.category];
+  const category = live ?? WEAPON_CATEGORIES[sys.category];
+  if (!category) return null;
+  const props = new Set(Array.isArray(sys.properties) ? sys.properties : (sys.properties ? [...sys.properties] : []));
+  let damage = Number(sys.damage?.base ?? category.damage) || 0;
+  if (sys.damage?.base == null) {
+    if (props.has("oversized")) damage += category.hands;
+    if (props.has("blocking") || props.has("engaging")) damage -= category.hands;
+    if (props.has("reach")) damage -= category.hands;
+  }
+  let range = Number(sys.range);
+  if (!Number.isFinite(range)) {
+    range = category.range;
+    if (props.has("reach")) range = Math.ceil(range * 1.5);
+    if (props.has("ambush")) range = Math.ceil(range * 0.5);
+  }
+  return {
+    name: item.name || "",
+    damageBase: damage,
+    range,
+    actionCost: Number(sys.actionCost ?? category.actionCost) || 0,
+    scaling: String(sys.scaling || category.scaling || "strength"),
+    natural: props.has("natural")
+  };
+}
+
+/**
+ * The actor's main-hand weapon, following Crucible's slot assignment loosely:
+ * an equipped main-hand or two-hand weapon, otherwise the strongest equipped
+ * either-hand weapon, otherwise an unarmed strike.
+ */
+export function mainhandWeapon(actor) {
+  const liveMain = actor?.equipment?.weapons?.mainhand;
+  if (liveMain?.system) {
+    const stats = weaponStats(liveMain);
+    if (stats) return stats;
+  }
+  const weapons = asArray(actor?.items).filter((item) => item?.type === "weapon" && item.system?.equipped !== false);
+  const usable = weapons.map((item) => ({ item, stats: weaponStats(item) })).filter((entry) => entry.stats);
+  if (!usable.length) {
+    if (!Array.isArray(actor?.items)) return null; // Unknown loadout (for example a builder export).
+    return { ...weaponStats({ name: "Unarmed", system: { category: "unarmed" } }), unarmed: true };
+  }
+  const slotOf = (item) => Number(item.system?.slot ?? SLOTS.EITHER);
+  const main = usable.find((entry) => [SLOTS.MAINHAND, SLOTS.TWOHAND].includes(slotOf(entry.item)) && !entry.stats.natural);
+  if (main) return main.stats;
+  const either = usable.filter((entry) => slotOf(entry.item) === SLOTS.EITHER && !entry.stats.natural)
+    .sort((a, b) => b.stats.damageBase - a.stats.damageBase);
+  if (either.length) return either[0].stats;
+  const natural = usable.filter((entry) => entry.stats.natural).sort((a, b) => b.stats.damageBase - a.stats.damageBase);
+  if (natural.length) return natural[0].stats;
+  return { ...weaponStats({ name: "Unarmed", system: { category: "unarmed" } }), unarmed: true };
+}
+
+function targetTypeOf(gesture) {
+  const target = gesture?.target;
+  if (!target) return "";
+  return typeof target === "string" ? target : String(target.type || "");
+}
+
+function targetSizeOf(gesture) {
+  const size = typeof gesture?.target === "object" ? Number(gesture.target.size) : NaN;
+  if (Number.isFinite(size)) return size;
+  const fallback = { aura: 20, sense: 30, pulse: 10, blast: 6, ray: 1, surge: 10 };
+  return fallback[gesture?.id] ?? null;
+}
+
 export function previewSpell(actor, selection = {}, { target = null } = {}) {
   const records = {
     rune: selection.rune ? lookupRecord("runes", selection.rune) : null,
@@ -157,83 +265,151 @@ export function previewSpell(actor, selection = {}, { target = null } = {}) {
   if (!records.rune || !records.gesture) {
     return { ready: false, id: "", name: "", cost: null, range: null, damage: null, dc: null };
   }
-
-  const live = livePreview(actor, selection, target);
-  if (live) return live;
+  const { rune, gesture, inflection } = records;
+  const runeId = rune.id || selection.rune;
+  const gestureId = gesture.id || selection.gesture;
+  const inflectionId = inflection ? (inflection.id || selection.inflection) : "";
+  const requiresRune = inflection?.requiresRune || "";
+  const legal = !requiresRune || requiresRune === runeId;
 
   const cost = {
-    action: (records.gesture.cost?.action || 0) + (records.inflection?.cost?.action || 0),
-    focus: (records.gesture.cost?.focus || 0) + (records.inflection?.cost?.focus || 0),
-    heroism: (records.gesture.cost?.heroism || 0) + (records.inflection?.cost?.heroism || 0)
+    action: (gesture.cost?.action || 0) + (inflection?.cost?.action || 0),
+    focus: (gesture.cost?.focus || 0) + (inflection?.cost?.focus || 0),
+    heroism: (gesture.cost?.heroism || 0) + (inflection?.cost?.heroism || 0)
   };
-  let range = records.gesture.range?.maximum || 0;
-  if (records.inflection?.id === "reach" && range) range *= 2;
-  const damageBase = records.gesture.damage?.base || 0;
-  const damageBonus = records.gesture.damage?.bonus || 0;
-  // Crucible: a composed spell on a restorative rune (Life, Soul) restores by default.
-  // The Negate inflection turns restoration off (Life hook), leaving the rune's damage type.
-  const restoration = Boolean(records.rune.restoration) && records.inflection?.id !== "negate";
-  const defense = restoration
-    ? (records.rune.resource === "morale" ? "madness" : "wounds")
-    : records.rune.defense;
-  const attackBonus = abilityBonus(actor, records.rune.scaling) + abilityBonus(actor, records.gesture.scaling);
+
+  let targetType = targetTypeOf(gesture);
+  let range = gesture.range?.maximum || 0;
+  let areaSize = targetSizeOf(gesture);
+  let damageBase = gesture.damage?.base || 0;
+  const damageBonus = gesture.damage?.bonus || 0;
+  let hasDice = true;
+  let harmless = false;
+  let cleanse = false;
+  let effect = "damage";
+  let weapon = null;
+
+  // Restoration: Life and Soul restore unless Negate inverts them.
+  let restoration = Boolean(rune.restoration) && inflectionId !== "negate";
+
+  // Strike uses the main-hand weapon's cost, damage, range, and scaling.
+  let scaling = [rune.scaling, gesture.scaling].filter(Boolean);
+  if (gestureId === "strike") {
+    weapon = mainhandWeapon(actor);
+    if (weapon) {
+      cost.action += weapon.actionCost;
+      damageBase = weapon.damageBase;
+      range = (gesture.range?.maximum || 0) + weapon.range;
+      scaling = weapon.scaling.split(".").filter(Boolean);
+    }
+  }
+
+  // Aspect: a self buff with no roll, or with Negate a touch curse.
+  if (gestureId === "aspect") {
+    if (inflectionId === "negate") {
+      targetType = "single";
+      range = 1;
+      harmless = true;
+      effect = "curse";
+    } else {
+      hasDice = false;
+      effect = "aspect";
+    }
+  }
+  // Aura: the cast itself is harmless and has no roll; the aura acts each turn.
+  let auraTick = null;
+  if (gestureId === "aura") {
+    hasDice = false;
+    auraTick = { amount: damageBase, restoration };
+    damageBase = 0;
+    effect = "aura";
+  }
+  if (gestureId === "sense") {
+    hasDice = false;
+    effect = "sense";
+  }
+  if (gestureId === "conjure" || gestureId === "create") {
+    hasDice = false;
+    effect = "summon";
+  }
+  // Ward: grants resistance to the rune's damage type for 1 round; no roll, no damage.
+  let resistance = null;
+  if (gestureId === "ward") {
+    hasDice = false;
+    resistance = { amount: damageBase, type: rune.damageType || "", rounds: 1 };
+    effect = "resistance";
+  }
+
+  // Negate turns a damaging spell (except Aura) into a harmless cleanse.
+  if (inflectionId === "negate") {
+    const cleanses = (gesture.damage?.base || 0) > 0 && targetTypeOf(gesture) !== "aura";
+    if (cleanses) {
+      restoration = true;
+      harmless = true;
+      cleanse = true;
+      effect = "cleanse";
+    }
+  }
+  if (effect === "damage" && restoration) effect = "restoration";
+  if (effect === "damage" && gestureId === "strike" && !weapon) effect = "weapon";
+
+  // Reach: caster-anchored regions grow by half; every other spell doubles its range.
+  if (inflectionId === "reach") {
+    const shape = SELF_ANCHORED_REGIONS[targetType];
+    if (shape) {
+      if (areaSize && shape !== "line") areaSize = Math.floor(areaSize * 1.5);
+      else if (range) range = Math.floor(range * 1.5);
+    } else if (range) range *= 2;
+  }
+
+  let defense;
+  if (cleanse) defense = "cleanse";
+  else if (restoration) defense = { health: "wounds", wounds: "wounds", morale: "madness", madness: "madness" }[rune.resource];
+  else defense = rune.defense;
+
+  // Drakonfire lets a Flame spell scale with Toughness when that is better.
+  let ability = scalingAbilityBonus(actor, scaling);
+  if (inflectionId === "emberDrakonfire" && runeId === "flame") {
+    ability = Math.max(ability, scalingAbilityBonus(actor, ["toughness"]));
+  }
+  const skill = skillBonus(actor, [rune.training], { intuitive: true });
+  const attackBonus = ability + skill;
+
   const chosenDc = explicitDc(target);
+  const dealsDamage = effect === "damage" && !harmless;
   return {
     ready: true,
     id: spellId(selection),
-    name: [records.inflection, records.rune, records.gesture]
+    name: [inflection, rune, gesture]
       .filter(Boolean)
       .map((record) => record.label || titleCaseId(record.id))
       .join(" "),
     cost,
     range,
+    areaSize,
     damage: {
       base: damageBase,
       bonus: damageBonus,
       total: damageBase + damageBonus,
-      type: records.rune.damageType || "",
+      type: rune.damageType || "",
       restoration,
-      resource: records.rune.resource || "health"
+      cleanse,
+      harmless,
+      dealsDamage,
+      resource: rune.resource || "health"
     },
+    effect,
+    hasDice,
+    resistance,
+    auraTick,
+    weapon: gestureId === "strike" ? (weapon ? { name: weapon.name, unarmed: Boolean(weapon.unarmed) } : null) : undefined,
+    legal,
+    requiresRune: requiresRune || undefined,
     attackBonus,
+    attackParts: { ability, skill },
     defense,
-    dc: chosenDc ?? targetDefense(target, defense),
-    scaling: [records.rune.scaling, records.gesture.scaling].filter(Boolean)
+    targetType,
+    dc: chosenDc ?? (defense && defense !== "cleanse" ? targetDefense(target, defense) : null),
+    scaling
   };
-}
-
-function livePreview(actor, selection, target) {
-  const Spell = globalThis.crucible?.api?.models?.CrucibleSpellAction
-    ?? globalThis.game?.system?.api?.models?.CrucibleSpellAction;
-  if (!Spell?.fromId || !actor) return null;
-  try {
-    const spell = Spell.fromId(spellId(selection), { actor });
-    spell.prepare?.();
-    const defense = spell.usage?.defenseType || spell.rune?.defense;
-    const restoration = Boolean(spell.usage?.restoration);
-    return {
-      ready: true,
-      id: spell.id || spellId(selection),
-      name: spell.name || spellId(selection),
-      cost: {
-        action: Number(spell.cost?.action) || 0,
-        focus: Number(spell.cost?.focus) || 0,
-        heroism: Number(spell.cost?.heroism) || 0
-      },
-      range: Number(spell.range?.maximum) || 0,
-      damage: {
-        base: Number(spell.damage?.base) || 0,
-        bonus: Number(spell.damage?.bonus) || 0,
-        total: (Number(spell.damage?.base) || 0) + (Number(spell.damage?.bonus) || 0),
-        type: spell.damage?.type || "",
-        restoration,
-        resource: spell.rune?.resource || "health"
-      },
-      defense,
-      dc: Number.isFinite(Number(spell.usage?.dc)) ? Number(spell.usage.dc) : targetDefense(target, defense),
-      scaling: Array.isArray(spell.scaling) ? spell.scaling : []
-    };
-  } catch {
-    return null;
-  }
 }

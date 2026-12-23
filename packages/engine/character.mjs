@@ -37,6 +37,19 @@ function collectSpellcraft(items) {
   };
 }
 
+/**
+ * Foundry v14 actor exports can omit _id and record the source actor in
+ * _stats.exportSource.uuid ("Actor.<id>"). Keep the id so spellbook exports
+ * can be matched back to the actor by id.
+ */
+function foundryActorId(data) {
+  if (data._id) return String(data._id);
+  if (data.id) return String(data.id);
+  const uuid = String(data._stats?.exportSource?.uuid || "");
+  const match = uuid.match(/^Actor\.([A-Za-z0-9]{16})$/);
+  return match ? match[1] : "";
+}
+
 function parseFoundryActor(data) {
   if (data.type && data.type !== "hero") {
     throw new Error(`Unsupported actor type "${data.type}". Expected type "hero".`);
@@ -47,7 +60,7 @@ function parseFoundryActor(data) {
   const grimoire = data.grimoire ?? data.system?.grimoire ?? {};
   return {
     source: "foundry-actor",
-    id: data._id || data.id || "",
+    id: foundryActorId(data),
     name: data.name || "Unnamed Hero",
     type: data.type || "hero",
     system: data.system ?? {},
@@ -84,6 +97,7 @@ function parseBuilderHero(data) {
       }
     },
     items: talents,
+    ancestryId: data.ancestryId || "",
     flags: {
       ember: {
         culture: data.cultureId || "",

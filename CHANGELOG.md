@@ -2,6 +2,24 @@
 
 All notable changes to Emberwright are listed here. Versions follow semantic versioning while the project is in beta.
 
+## 0.3.4
+
+Fixes found by checking every spell combination against Crucible 0.12.0.
+
+- Attack bonuses now follow Crucible: the average of the rune and gesture scaling abilities, halved, plus the rune's training bonus counted as intuitive. Foundry exports now include the ancestry's starting ability values (3 primary, 2 secondary, 1 otherwise), and training is rebuilt from the background and talents because exports store no training totals.
+- Negate on a damaging gesture (except Aura) is shown as a harmless cleanse against the lowest removal DC, instead of damage.
+- Reach now extends Cone, Fan, Ray, and Surge by half again (for example Ray 30 ft becomes 45 ft, not 60 ft), and grows Aura, Pulse, and Sense by half. Other spells still double their range.
+- Reshape costs +2 Focus.
+- Step now shows its attack and damage. Aura shows its damage per turn and no roll on the cast. Strike uses the main-hand weapon's Action cost, damage, range, and scaling. Sense shows no roll. Aspect with Negate is a touch curse. Ward shows the resistance it grants (+6 to the rune's damage type for 1 round) instead of damage, so Earth Ward reads "+6 Acid resistance".
+- Touch is listed for any character who knows a rune, as Crucible grants it. Runesmith items are listed but no longer counted as known runes.
+- Importing a spellbook checks each spell against the actor. Spells the actor can't cast are still saved, but the import dialog lists them and the spellbook marks them "Can't cast" with the reason.
+- The web planner keeps the actor id when a Foundry v14 export leaves out `_id`, so importing matches by id first and by name only as a fallback.
+- The Reach helper text no longer shows doubled brackets: "up to 120 ft with Reach (1 hand, 3 Action, 1 Focus)".
+- Defense presets are now Low 13, Moderate 14, High 16 at level 1, rising by 1 every 4 levels, based on real hero and adversary save ranges.
+- Ember rune-locked inflections on the wrong rune are marked as unable to be cast.
+- Inside Foundry, spellcraft values are read from Crucible's own SYSTEM.SPELL tables. A regression test compares 289 combinations with Crucible 0.12.0.
+- Added a troubleshooting note for "A viewed Scene is required to acquire targets for this action".
+
 ## 0.3.3
 
 - The browser's plain "Choose File" control no longer shows under the drop zone buttons. The file input is still reachable with Tab, and focus shows on the "Choose character file" button.

@@ -3,8 +3,8 @@ import { lookupRecord } from "./catalog.mjs";
 /**
  * Generic target-defense helpers for planning spells away from the table.
  * Everything here uses Crucible's public rules math only: the passive base of
- * 12, the level-scaled ability budget, and the 3d8 standard check. No
- * adversary names or stat blocks are involved.
+ * 12, ability bonuses, and the 3d8 standard check. Presets are aggregate
+ * ranges only. No adversary names or stat blocks are involved.
  */
 
 export const DEFENSE_NAMES = Object.freeze({
@@ -35,26 +35,27 @@ export function characterLevel(actor) {
 }
 
 /**
- * Level scaling for a typical same-level foe's non-physical defense.
- * A generated foe's ability budget is 5 + level, so its level growth over a
- * level 1 foe is floor(level / 2).
+ * Level growth for defenses: about +1 per 4 levels above level 1.
+ * Derived from Crucible 0.12.0 data (see the v0.3.4 pull request):
+ * level 1 heroes save at 13-14, level 5 around 13-15, level 10 around 14-16;
+ * generated adversaries have a median save of 14 from level 1 to 10.
  */
 export function levelDefenseStep(level) {
-  return Math.floor(characterLevel({ level }) / 2);
+  return Math.floor((characterLevel({ level }) - 1) / 4);
 }
 
 /**
  * Generic Low / Moderate / High defenses for a character of the given level:
- *   Low      = 12 + floor(level / 2)
- *   Moderate = 14 + floor(level / 2)
- *   High     = 17 + floor(level / 2)
- * At level 1 this gives 12 / 14 / 17.
+ *   Low      = 13 + floor((level - 1) / 4)   lowest typical same-level hero save
+ *   Moderate = 14 + floor((level - 1) / 4)   typical same-level hero or foe
+ *   High     = 16 + floor((level - 1) / 4)   a well-defended same-level foe
+ * At level 1 this gives 13 / 14 / 16.
  */
 export function defensePresetDc(presetId, level) {
   const step = levelDefenseStep(level);
-  if (presetId === "low") return PASSIVE_BASE + step;
-  if (presetId === "moderate") return PASSIVE_BASE + 2 + step;
-  if (presetId === "high") return PASSIVE_BASE + 5 + step;
+  if (presetId === "low") return 13 + step;
+  if (presetId === "moderate") return 14 + step;
+  if (presetId === "high") return 16 + step;
   return null;
 }
 
@@ -71,16 +72,33 @@ function gestureTarget(gestureId) {
 /**
  * Which defense (or target type) a composed spell is tested against.
  * kind: "defense" (vs. a foe's defense), "restoration" (ally/self healing or
- * rallying against a restoration threshold), or "none" (self, summon, or
- * movement spells that make no attack).
+ * rallying against a restoration threshold), "cleanse" (Negate: harmless, tested
+ * against the lowest removal DC), or "none" (spells that make no roll when cast:
+ * Aspect, Aura, Sense, Ward, summons, or an illegal combination).
  */
 export function targetedDefense(preview, selection = {}) {
   if (!preview?.ready) return { kind: "none", id: "", label: "—", usesDefense: false };
   const gestureId = selection.gesture || preview.gesture?.id || "";
   const runeId = selection.rune || preview.rune?.id || "";
-  const target = gestureTarget(gestureId);
-  const restoration = Boolean(preview.damage?.restoration);
+  const target = preview.targetType || gestureTarget(gestureId);
 
+  if (preview.legal === false) {
+    return { kind: "none", id: "illegal", label: "Can't be cast", usesDefense: false };
+  }
+  if (preview.hasDice === false) {
+    const labels = { aura: "Self", sense: "Self", summon: "Summon", resistance: "Self", aspect: "Self" };
+    return { kind: "none", id: preview.effect || "self", label: labels[preview.effect] ?? "Self", usesDefense: false };
+  }
+  if (preview.damage?.cleanse) {
+    return { kind: "cleanse", id: "cleanse-DC", label: "vs. Removal DC", detail: "Cleanse", usesDefense: true };
+  }
+  if (preview.effect === "curse") {
+    const defense = preview.defense || lookupRecord("runes", runeId)?.defense || "";
+    const name = DEFENSE_NAMES[defense];
+    return { kind: "defense", id: defense, label: name ? `Curse vs. ${name}` : "Curse", usesDefense: true };
+  }
+
+  const restoration = Boolean(preview.damage?.restoration);
   if (restoration) {
     const threshold = preview.damage?.resource === "morale" ? "madness" : "wounds";
     const selfOnly = target === "self";
@@ -95,7 +113,6 @@ export function targetedDefense(preview, selection = {}) {
 
   if (target === "self") return { kind: "none", id: "self", label: "Self", usesDefense: false };
   if (target === "summon") return { kind: "none", id: "summon", label: "Summon", usesDefense: false };
-  if (target === "movement") return { kind: "none", id: "movement", label: "Self", usesDefense: false };
 
   const defense = preview.defense || lookupRecord("runes", runeId)?.defense || "";
   const name = DEFENSE_NAMES[defense];
