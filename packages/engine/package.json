@@ -1,6 +1,6 @@
 {
   "name": "@emberwright/engine",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "type": "module",
   "description": "Shared Emberwright spellcraft engine for the web planner and Foundry module",

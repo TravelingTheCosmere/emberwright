@@ -22,3 +22,4 @@ export {
   readActorSpellbook,
   serializeSpellbookFile
 } from "./spellbook.mjs";
+export { componentLabel, costSummary, damageLabel, spellPartsLabel } from "./labels.mjs";

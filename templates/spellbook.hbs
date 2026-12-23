@@ -11,7 +11,7 @@
     <li data-spell-drag="{{this.id}}" data-spell-name="{{this.name}}">
       <div>
         <strong>{{this.name}}</strong>
-        <span>{{this.action}} AP · {{this.focus}} Focus · {{this.range}} · {{this.damage}}</span>
+        <span>{{this.cost}} · {{this.range}} · {{this.damage}}</span>
       </div>
       <button type="button" data-action="cast" data-id="{{this.id}}" {{#unless ../canManage}}disabled{{/unless}}>{{localize "EMBERWRIGHT.Spellbook.Cast"}}</button>
     </li>
