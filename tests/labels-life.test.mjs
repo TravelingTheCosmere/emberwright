@@ -51,8 +51,9 @@ test("Life rune restores Health by default in Crucible, so Life + Arrow reads as
   assert.equal(life.defense, "wounds");
 
   const blight = previewSpell(lifeCaster, { rune: "life", gesture: "arrow", inflection: "negate" });
-  assert.equal(blight.damage.restoration, false);
-  assert.equal(damageLabel(blight.damage), "8 poison");
+  // Negate on a damaging gesture becomes a harmless cleanse in Crucible 0.12.
+  assert.equal(blight.damage.cleanse, true);
+  assert.equal(damageLabel(blight.damage), "Cleanse");
 
   const soul = previewSpell(lifeCaster, { rune: "soul", gesture: "arrow" });
   assert.equal(soul.damage.restoration, true);

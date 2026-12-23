@@ -45,7 +45,9 @@ test("composer preview adds gesture and inflection cost, reach range, and target
   assert.equal(preview.damage.type, "fire");
   assert.equal(preview.defense, "reflex");
   assert.equal(preview.dc, 16);
-  assert.equal(preview.attackBonus, 3);
+  // Crucible: average of Intellect 4 and Presence 2, halved = round(6 / 4) = 2, plus the
+  // intuitive elemental training bonus for 1 point = -2, total 0.
+  assert.equal(preview.attackBonus, 0);
   const noTarget = previewSpell(caster, { rune: "flame", gesture: "touch", inflection: "reach" });
   assert.equal(noTarget.dc, null);
   assert.equal(noTarget.defense, "reflex");
@@ -94,7 +96,8 @@ test("Ember Character Builder JSON lists only that character's spellcraft", () =
   const character = parseCharacter(builderHero);
   const known = knownComponents(character);
   assert.deepEqual(known.runes.map((entry) => entry.id), ["frost"]);
-  assert.deepEqual(known.gestures.map((entry) => entry.id), ["ray"]);
+  // Crucible grants Touch to anyone who knows a rune.
+  assert.deepEqual(known.gestures.map((entry) => entry.id).sort(), ["ray", "touch"]);
   assert.deepEqual(known.inflections.map((entry) => entry.id), ["extend"]);
   assert.equal(known.runes[0].name, "Frost");
   assert.equal(known.gestures[0].name, "Ray");

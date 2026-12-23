@@ -54,6 +54,10 @@ To install by hand, download `emberwright.zip` from the [latest release](https:/
 
 Saved spells are stored on the actor in `emberwright` flags.
 
+## Troubleshooting
+
+**Cast stays disabled with "A viewed Scene is required to acquire targets for this action".** Crucible needs a viewed Scene to pick targets for any action that isn't self-targeted or untargeted, and composed spells are included. The Cast button stays disabled while this browser has no ready canvas. This happens when the Foundry client setting that disables the game canvas is turned on, or when no Scene is being viewed. To fix it, open Game Settings, then Configure Settings, turn off "Disable Game Canvas" if it is on, and reload. Then view a Scene that has the caster's token and cast again. Self-only spells such as Ward and Aspect don't need a Scene.
+
 ## Content and compatibility notes
 
 The planner lists only runes, gestures, and inflections that the loaded character knows. The repository does not include Crucible, Ember, or Foundry art or rules text.

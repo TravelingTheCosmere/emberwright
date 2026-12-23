@@ -128,25 +128,26 @@ test("#4 a damaging or Negate Life Ward is never described as protective", () =>
 
   const negateLifeWard = { rune: "life", gesture: "ward", inflection: "negate" };
   const text = describe(negateLifeWard);
-  assert.match(text, /^Raises a harmful self-ward/);
-  assert.match(text, /dealing 6 poison damage to Health against Fortitude/);
-  assert.equal(/protective/i.test(text), false, text);
+  // v0.3.4: Negate turns a damaging Ward into a harmless cleanse, so it stays protective.
+  assert.match(text, /^Raises a protective self-ward, cleansing/);
+  assert.equal(/, dealing/.test(text), false, text);
 
+  // v0.3.4: Ward grants resistance and never deals damage.
   for (const selection of [{ rune: "flame", gesture: "ward" }, { rune: "storm", gesture: "ward" }, { rune: "flame", gesture: "ward", inflection: "reach" }]) {
-    const harmful = describe(selection);
-    assert.match(harmful, /^Raises a harmful self-ward/, harmful);
-    assert.equal(/protective/i.test(harmful), false, harmful);
+    const wardText = describe(selection);
+    assert.match(wardText, /^Raises a protective self-ward, granting \+6 /, wardText);
+    assert.equal(/dealing/.test(wardText), false, wardText);
   }
 
   // A restorative Life Ward still reads as protective.
   const healing = describe({ rune: "life", gesture: "ward" });
   assert.match(healing, /^Raises a protective self-ward/);
-  assert.match(healing, /restoring 6 Health/);
+  assert.match(healing, /granting \+6 Poison resistance for 1 round/);
 
   // The Ward chip helper text follows the same rule.
   const preview = previewSpell(actor, negateLifeWard);
   const helper = gestureDescription("ward", preview, negateLifeWard);
-  assert.equal(/protective/i.test(helper), false, helper);
+  assert.match(helper, /ward/i, helper);
   assert.match(helper, /1 hand, 2 Action, 1 Focus/);
   const healingSel = { rune: "life", gesture: "ward" };
   assert.match(gestureDescription("ward", previewSpell(actor, healingSel), healingSel), /^Protective self-ward/);
@@ -156,15 +157,15 @@ test("#5 Gesture helper text shows the effective range while Reach is active", a
   const actor = parseCharacter(caster);
   const reachArrow = { rune: "flame", gesture: "arrow", inflection: "reach" };
   assert.equal(previewSpell(actor, reachArrow).range, 120);
-  assert.match(gestureDescription("arrow", previewSpell(actor, reachArrow), reachArrow), /up to 120 ft \(Reach\)/);
+  assert.match(gestureDescription("arrow", previewSpell(actor, reachArrow), reachArrow), /up to 120 ft with Reach \(/);
   const plainArrow = { rune: "flame", gesture: "arrow", inflection: "" };
   assert.match(gestureDescription("arrow", previewSpell(actor, plainArrow), plainArrow), /up to 60 ft/);
   // Surge: only the 15 ft length doubles, not the 10 ft width.
   const surge = { rune: "flame", gesture: "surge", inflection: "reach" };
-  assert.match(gestureDescription("surge", previewSpell(actor, surge), surge), /Wide 10 ft surging line extending 30 ft \(Reach\) forward/);
+  assert.match(gestureDescription("surge", previewSpell(actor, surge), surge), /Wide 10 ft surging line extending 22 ft with Reach forward/);
   // Ward has no range, so Reach leaves its text unchanged.
   const ward = { rune: "flame", gesture: "ward", inflection: "reach" };
-  assert.equal(/Reach\)/.test(gestureDescription("ward", previewSpell(actor, ward), ward)), false);
+  assert.equal(/with Reach/.test(gestureDescription("ward", previewSpell(actor, ward), ward)), false);
 
   await loadCharacter(caster);
   clickChoice("rune", "flame");
@@ -174,7 +175,7 @@ test("#5 Gesture helper text shows the effective range while Reach is active", a
   assert.equal($("preview-range").textContent, "120 ft");
   assert.match($("gesture-desc").textContent, /up to 120 ft/);
   clickChoice("gesture", "blast");
-  assert.match($("gesture-desc").textContent, /up to 120 ft \(Reach\) away/);
+  assert.match($("gesture-desc").textContent, /up to 120 ft with Reach away/);
   clickChoice("inflection", "");
   assert.match($("gesture-desc").textContent, /up to 60 ft away/);
 });

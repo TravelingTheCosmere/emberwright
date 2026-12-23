@@ -1,8 +1,8 @@
-export { abilityBonus, abilityBonusFromValue, abilityTotal } from "./abilities.mjs";
-export { lookupRecord, spellRecords } from "./catalog.mjs";
+export { abilityBonus, abilityBonusFromValue, abilityTotal, actorAbilityValue, ancestryAbilities, rankBonus, scalingAbilityBonus, skillBonus, trainingPoints } from "./abilities.mjs";
+export { hasLiveSpellcraft, lookupRecord, spellRecords } from "./catalog.mjs";
 export { castComposedSpell } from "./cast.mjs";
 export { characterKey, parseCharacter } from "./character.mjs";
-export { isRunesmithItem, knownComponents, previewSpell, spellId } from "./compose.mjs";
+export { isRunesmithItem, knownComponents, mainhandWeapon, previewSpell, spellId } from "./compose.mjs";
 export {
   GESTURE_DESCRIPTIONS,
   INFLECTION_DESCRIPTIONS,
@@ -51,4 +51,5 @@ export {
   outcomeOdds,
   targetedDefense
 } from "./defense.mjs";
-export { componentLabel, costSummary, damageLabel, spellPartsLabel } from "./labels.mjs";
+export { componentLabel, costSummary, damageLabel, damageTypeName, effectHeading, effectLabel, spellPartsLabel } from "./labels.mjs";
+export { checkSpellsForActor, spellProblem } from "./validate.mjs";

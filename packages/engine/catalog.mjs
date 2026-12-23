@@ -50,7 +50,7 @@ export const MECHANICS_INFLECTIONS = {
   quicken: { id: "quicken", cost: { action: -1, focus: 1, heroism: 0 } },
   reach: { id: "reach", cost: { action: 1, focus: 1, heroism: 0 } },
   react: { id: "react", cost: { action: 0, focus: 2, heroism: 0 } },
-  reshape: { id: "reshape", cost: { action: 0, focus: 1, heroism: 0 } },
+  reshape: { id: "reshape", cost: { action: 0, focus: 2, heroism: 0 } },
 
   // Ember-specific inflections registered by the Ember module (ember 0.6.5).
   // emberGlyphspeak and emberDrakonfire come from lineage talents; the attunement
@@ -115,10 +115,22 @@ export function spellcraftKind(id, hintText = undefined) {
   return "rune";
 }
 
+/**
+ * Live spellcraft records from the running Crucible system, so rule values
+ * inside Foundry always come from the installed SYSTEM.SPELL tables.
+ */
 function liveRecords(kind) {
-  return globalThis.CONFIG?.CRUCIBLE?.SPELL?.[kind.toUpperCase()]
-    ?? globalThis.crucible?.api?.CONST?.SPELL?.[kind.toUpperCase()]
+  const key = kind.toUpperCase();
+  return globalThis.CONFIG?.CRUCIBLE?.SPELL?.[key]
+    ?? globalThis.SYSTEM?.SPELL?.[key]
+    ?? globalThis.crucible?.CONST?.SPELL?.[key]
+    ?? globalThis.crucible?.api?.CONST?.SPELL?.[key]
     ?? null;
+}
+
+/** True when Crucible's own spellcraft tables are available (inside Foundry). */
+export function hasLiveSpellcraft() {
+  return Boolean(liveRecords("runes") && liveRecords("gestures"));
 }
 
 function normalizeCost(cost = {}) {
